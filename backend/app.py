@@ -3505,6 +3505,8 @@ def avance_transcripcion(aid):
     datos = request.get_json(silent=True) or {}
     progreso = str(datos.get('progreso', '') or '')[:100]
     conexion = conectar_bd()
+    # Mentre treballa, l'ordinador també compta com a «encès»
+    poner_ajuste(conexion, 'transcripcion_visto', time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()))
     if datos.get('empezar'):
         conexion.execute("UPDATE actas_audios SET transcripcion_estado = 'processant', transcripcion_inicio = datetime('now'), "
                          "transcripcion_error = '', transcripcion_progreso = ? WHERE id = ?", (progreso, aid))
