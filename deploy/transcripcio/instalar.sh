@@ -70,7 +70,8 @@ fi
 if [ -n "$(valor HF_TOKEN)" ]; then
     echo "-> Instal·lant pyannote (separar veus; uns minuts)"
     "$PIP" install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-    "$PIP" install -q "pyannote.audio==3.3.2"
+    # pyannote 4: compatible amb el PyTorch i el Python recents (la 3.3 no ho és)
+    "$PIP" install -q --upgrade "pyannote.audio>=4,<5"
 fi
 
 # 4. Models (la primera vegada triga)
@@ -80,10 +81,9 @@ echo "-> Baixant el model per a l'esborrany de l'acta, $(valor MODEL_LLM) (4,7 G
 ollama pull "$(valor MODEL_LLM)"
 if [ -n "$(valor HF_TOKEN)" ]; then
     echo "-> Baixant el model per separar veus"
-    HF_TOKEN="$(valor HF_TOKEN)" "$DIR/venv/bin/python" -c "
-import os
-from pyannote.audio import Pipeline
-Pipeline.from_pretrained('pyannote/speaker-diarization-3.1', use_auth_token=os.environ['HF_TOKEN'])" \
+    "$DIR/venv/bin/python" -c "
+import sys; sys.argv = ['x']; sys.path.insert(0, '$DIR')
+import transcriure; transcriure.carregar_pipeline_veus(); print('   Model per separar veus: correcte')" \
       || echo "   !! No s'ha pogut baixar: comprova que has acceptat les condicions dels dos models a Hugging Face"
 fi
 

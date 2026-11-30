@@ -276,15 +276,33 @@ def transcriure(p, fitxer):
     return audio, segments, info.language
 
 
+def carregar_pipeline_veus():
+    """Model per separar qui parla (pyannote). Compatible amb pyannote 4 (token=) i 3 (use_auth_token=)."""
+    try:
+        import torchaudio
+        if not hasattr(torchaudio, 'list_audio_backends'):  # torchaudio ≥ 2.9 ja no la té (pyannote 3 la crida)
+            torchaudio.list_audio_backends = lambda: ['soundfile']
+    except ImportError:
+        pass
+    from pyannote.audio import Pipeline
+    model = CONF.get('MODEL_VEUS') or 'pyannote/speaker-diarization-3.1'
+    try:
+        return Pipeline.from_pretrained(model, token=CONF['HF_TOKEN'])
+    except TypeError:
+        return Pipeline.from_pretrained(model, use_auth_token=CONF['HF_TOKEN'])
+
+
 def separar_veus(aid, audio, segments):
     if not CONF['HF_TOKEN']:
         return segments
     avisar(aid, 'separant les veus')
+    import numpy as np
     import torch
-    from pyannote.audio import Pipeline
     torch.set_num_threads(int(CONF['FILS']))
-    pipeline = Pipeline.from_pretrained('pyannote/speaker-diarization-3.1', use_auth_token=CONF['HF_TOKEN'])
-    diar = pipeline({'waveform': torch.from_numpy(audio).unsqueeze(0), 'sample_rate': 16000})
+    pipeline = carregar_pipeline_veus()
+    res = pipeline({'waveform': torch.from_numpy(np.asarray(audio, dtype=np.float32)).unsqueeze(0), 'sample_rate': 16000})
+    # pyannote 4 torna un objecte amb .speaker_diarization; pyannote 3, directament l'anotació
+    diar = getattr(res, 'speaker_diarization', res)
     torns = [(t.start, t.end, qui) for t, _, qui in diar.itertracks(yield_label=True)]
     etiquetes = {}
     for _, _, qui in sorted(torns):
