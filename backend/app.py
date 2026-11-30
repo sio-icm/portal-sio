@@ -3044,7 +3044,7 @@ def audio_json(fila):
     d['audio_borrado'] = not d.pop('archivo', None)
     # El text de la transcripció i l'esborrany van a part (poden ser llargs)
     d['tiene_borrador'] = bool(d.pop('borrador', ''))
-    d.pop('transcripcion', None)
+    d['tiene_transcripcion'] = bool(d.pop('transcripcion', ''))
     d['enlace'] = f"/api/actas/audios/{d['id']}"
     d['puede_borrar'] = bool(session.get('es_admin')) or (d['creado_por_id'] is not None and d['creado_por_id'] == session.get('usuario_id'))
     return d
@@ -3543,6 +3543,13 @@ def resultado_transcripcion(aid):
         if len(transcripcion.encode()) + len(borrador.encode()) > 20 * 1024 * 1024:
             conexion.close()
             return jsonify({"error": "Demasiado grande"}), 413
+        if datos.get('parcial'):
+            # Ja hi ha la transcripció; l'esborrany de l'acta arribarà després
+            conexion.execute("UPDATE actas_audios SET transcripcion = ?, transcripcion_progreso = ? WHERE id = ?",
+                             (transcripcion, "escrivint l'esborrany", aid))
+            conexion.commit()
+            conexion.close()
+            return jsonify({"ok": True})
         conexion.execute("UPDATE actas_audios SET transcripcion_estado = 'feta', transcripcion = ?, borrador = ?, "
                          "transcripcion_error = '', transcripcion_progreso = '', transcripcion_fin = datetime('now') WHERE id = ?",
                          (transcripcion, borrador, aid))

@@ -404,7 +404,8 @@ const imprimir = () => {
               </div>
               <div v-if="au.transcripcion_estado" class="tr-estado" :class="au.transcripcion_estado">
                 <template v-if="au.transcripcion_estado === 'pendent'">⏳ {{ $t('intranet.actas.trPendiente') }}</template>
-                <template v-else-if="au.transcripcion_estado === 'processant'">⚙️ {{ $t('intranet.actas.trProcesando') }}<template v-if="au.transcripcion_progreso"> · {{ au.transcripcion_progreso }}</template></template>
+                <template v-else-if="au.transcripcion_estado === 'processant'">⚙️ {{ $t('intranet.actas.trProcesando') }}<template v-if="au.transcripcion_progreso"> · {{ au.transcripcion_progreso }}</template>
+                  <button v-if="au.tiene_transcripcion" type="button" class="btn-mini" :aria-expanded="!!abiertas[au.id]" @click="verTranscripcion(au)">📝 {{ abiertas[au.id] ? $t('intranet.actas.trOcultar') : $t('intranet.actas.trVer') }}</button></template>
                 <template v-else-if="au.transcripcion_estado === 'error'">⚠️ {{ $t('intranet.actas.trError') }} <small>{{ au.transcripcion_error }}</small>
                   <button type="button" class="btn-mini" @click="retranscribir(au)">↻ {{ $t('intranet.actas.trReintentar') }}</button></template>
                 <template v-else>

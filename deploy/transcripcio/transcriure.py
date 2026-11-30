@@ -89,9 +89,11 @@ def batec():
 
 
 # ---------- Ollama (model local per a noms i esborrany) ----------
-def ollama(missatges, json_format=False, context=8192):
-    cos = {'model': CONF['MODEL_LLM'], 'messages': missatges, 'stream': False, 'keep_alive': '2m',
-           'options': {'temperature': 0.2, 'num_ctx': context, 'num_thread': int(CONF['FILS'])}}
+def ollama(missatges, json_format=False, context=8192, maxim=2048):
+    # maxim: límit de paraules generades (tokens), perquè el model no es quedi escrivint sense parar
+    cos = {'model': CONF['MODEL_LLM'], 'messages': missatges, 'stream': False, 'keep_alive': '10m',
+           'options': {'temperature': 0.2, 'num_ctx': context, 'num_thread': int(CONF['FILS']), 'num_predict': maxim,
+                       'repeat_penalty': 1.15}}
     if json_format:
         cos['format'] = 'json'
     req = urllib.request.Request(CONF['OLLAMA'].rstrip('/') + '/api/chat', data=json.dumps(cos).encode(),
@@ -191,7 +193,7 @@ def esborrany_acta(aid, segments, noms, acta):
             "- PENDENT: dubtes o temes que queden oberts.\n"
             "No t'inventis res. Si un tros de la transcripció no s'entén, ignora'l.\n\nTRANSCRIPCIÓ:\n" + text)
         try:
-            notes.append(f"[Minuts {minut(b[0])}–{minut(b[-1])}]\n" + ollama([{'role': 'user', 'content': prompt}], context=8192))
+            notes.append(f"[Minuts {minut(b[0])}–{minut(b[-1])}]\n" + ollama([{'role': 'user', 'content': prompt}], context=8192, maxim=1200))
         except Exception as e:
             log(f'  tros {i}: no s\'han pogut fer les notes:', e)
     avisar(aid, f"escrivint l'esborrany ({len(blocs) + 1}/{len(blocs) + 1})")
@@ -207,7 +209,7 @@ def esborrany_acta(aid, segments, noms, acta):
         "<h2>Temes pendents</h2> (llista <ul>, si n'hi ha)\n"
         "MOLT IMPORTANT: no ometis cap tema, acord, xifra, data ni tasca de les notes; ajunta els que es repeteixen. "
         "No t'inventis res i no assignis responsables que no surtin a les notes.\n\nNOTES:\n" + totes)
-    html = ollama([{'role': 'user', 'content': prompt}], context=min(32768, max(8192, int(len(totes) / 3) + 6144)))
+    html = ollama([{'role': 'user', 'content': prompt}], context=min(32768, max(8192, int(len(totes) / 3) + 6144)), maxim=4000)
     html = re.sub(r'^```(?:html)?\s*|\s*```\s*$', '', html.strip())
     # Tasques en format de llista per omplir la taula de tasques de l'acta
     tasques = []
@@ -215,7 +217,7 @@ def esborrany_acta(aid, segments, noms, acta):
         r = json.loads(ollama([{'role': 'user', 'content': (
             "Extreu TOTES les tasques d'aquesta acta. Respon només amb JSON: "
             '{"tareas": [{"texto": "...", "responsable": "Nom1, Nom2 (o buit si no es diu)", "fecha": "AAAA-MM-DD o buit"}]}. '
-            "No posis cap responsable que no surti a l'acta. Si no hi ha tasques, llista buida.\n\n" + html)}], json_format=True, context=12288))
+            "No posis cap responsable que no surti a l'acta. Si no hi ha tasques, llista buida.\n\n" + html)}], json_format=True, context=12288, maxim=1500))
         for t in (r.get('tareas') or [])[:80]:
             if isinstance(t, dict) and str(t.get('texto', '')).strip():
                 data = str(t.get('fecha') or '')
@@ -334,10 +336,16 @@ def processar(p):
             log('  no s\'han pogut separar les veus:', e)
         del audio
     noms, esborrany = {}, ''
+    if segments and ollama_disponible() and any(s['hablante'] for s in segments):
+        avisar(aid, 'posant nom a les veus')
+        noms = noms_de_les_veus(segments, p['acta'])
+    try:
+        peticio('POST', f'/api/transcripcion/{aid}/resultado',
+                {'segmentos': segments, 'hablantes': noms, 'idioma': idioma, 'parcial': True}, temps=600)
+        log('  transcripció pujada; ara l\'esborrany de l\'acta')
+    except Exception as e:
+        log('  no s\'ha pogut pujar la transcripció parcial:', e)
     if segments and ollama_disponible():
-        if any(s['hablante'] for s in segments):
-            avisar(aid, 'posant nom a les veus')
-            noms = noms_de_les_veus(segments, p['acta'])
         avisar(aid, "escrivint l'esborrany de l'acta")
         try:
             esborrany = esborrany_acta(aid, segments, noms, p['acta'])
