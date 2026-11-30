@@ -3116,7 +3116,7 @@ def validar_acta(conexion, datos):
         if not texto:
             continue
         fecha_t = str(t.get('fecha', '') or '')
-        tareas.append({'texto': texto, 'responsable': str(t.get('responsable', '') or '').strip()[:100],
+        tareas.append({'texto': texto, 'responsable': str(t.get('responsable', '') or '').strip()[:300],
                        'fecha': fecha_t if fecha_valida(fecha_t) else '', 'hecha': bool(t.get('hecha'))})
     estado = datos.get('estado', 'esborrany')
     if estado not in ESTADOS_ACTA:

@@ -778,6 +778,8 @@ export default {
     sinTareas: { ca: "Les tasques que surtin de la reunió, amb qui se n'encarrega i per a quan.", es: 'Las tareas que salgan de la reunión, con quién se encarga y para cuándo.', en: 'Tasks arising from the meeting, who is in charge and by when.' },
     tareaPh: { ca: 'Què cal fer', es: 'Qué hay que hacer', en: 'What needs doing' },
     responsable: { ca: 'Responsable', es: 'Responsable', en: 'Owner' },
+    responsables: { ca: 'Responsable(s)', es: 'Responsable(s)', en: 'Owner(s)' },
+    triarPersones: { ca: 'Triar una o més persones', es: 'Elegir una o más personas', en: 'Choose one or more people' },
     fechaLimite: { ca: 'Per a quan', es: 'Para cuándo', en: 'Due date' },
     hecha: { ca: 'Feta', es: 'Hecha', en: 'Done' },
     nuevaTarea: { ca: 'Afegir tasca', es: 'Añadir tarea', en: 'Add task' },

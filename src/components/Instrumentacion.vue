@@ -443,7 +443,8 @@ const enviarSolicitud = async () => {
 .dia { padding: 8px; text-align: center; font-size: 0.85rem; border-radius: 4px; font-weight: bold; transition: 0.2s; user-select: none; }
 .dia.disponible { background: white; color: #666; cursor: pointer; border: 1px solid #ddd;}
 .dia.disponible:hover { border-color: #8cc63f; background: #f0f7e6; }
-.dia.ocupado { background: #0086c0; color: white; cursor: not-allowed; opacity: 0.6; }
+/* Mateixos colors als tres calendaris: gris lliure, vermell clar ocupat, verd la selecció */
+.dia.ocupado { background: #ffebee; color: #d32f2f; cursor: not-allowed; opacity: 0.85; border: 1px solid #f5c2c7; }
 .dia.seleccionado { background: #8cc63f; color: #012169; border: 1px solid #012169; transform: scale(1.05); }
 /* Avui, ben marcat */
 .dia.hoy { outline: 3px solid #012169; outline-offset: -3px; position: relative; }

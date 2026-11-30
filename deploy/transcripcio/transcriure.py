@@ -148,36 +148,81 @@ def noms_de_les_veus(segments, acta):
         return {}
 
 
-def esborrany_acta(segments, noms, acta):
+PARAULES_PER_TROS = 1400  # uns 10 minuts de reunió
+
+
+def trossos(segments):
+    """La reunió en trossos d'uns 10 minuts (per no perdre detalls en resumir)."""
+    blocs, actual, n = [], [], 0
+    for s in segments:
+        actual.append(s)
+        n += len(s['texto'].split())
+        if n >= PARAULES_PER_TROS:
+            blocs.append(actual)
+            actual, n = [], 0
+    if actual:
+        blocs.append(actual)
+    return blocs
+
+
+def minut(seg):
+    return f"{int(seg['inicio'] // 60)}:{int(seg['inicio'] % 60):02d}"
+
+
+def esborrany_acta(aid, segments, noms, acta):
+    """Esborrany de l'acta en dos passos: (1) notes detallades de cada tros de ~10 min,
+    (2) l'acta a partir de totes les notes. Així no es perden temes, xifres ni tasques
+    (un model petit, si ho ha de resumir tot d'una vegada, se'n deixa molts)."""
     idioma = IDIOMES.get(CONF['IDIOMA_ACTA'], 'català')
-    text = text_amb_veus(segments, noms)
-    context = min(32768, max(8192, int(len(text) / 3) + 4096))
     assistents = ', '.join(acta['asistentes'] + ([acta['otros_asistentes']] if acta['otros_asistentes'] else []))
+    cap = (f"Reunió del Servei d'Enginyeria Oceanogràfica (SIO) de l'ICM-CSIC: {acta['titulo']} ({acta['fecha']})"
+           f"{' · projecte ' + acta['proyecto'] if acta['proyecto'] else ''}. Assistents: {assistents or 'desconeguts'}.")
+    blocs = trossos(segments)
+    notes = []
+    for i, b in enumerate(blocs, 1):
+        avisar(aid, f"escrivint l'esborrany ({i}/{len(blocs) + 1})")
+        text = text_amb_veus(b, noms)
+        prompt = (
+            f"{cap}\nAquest és el tros {i} de {len(blocs)} de la transcripció (del minut {minut(b[0])} al {minut(b[-1])}). "
+            f"Fes-ne NOTES DETALLADES en {idioma}, en forma de llista amb guions, sense deixar-te res important:\n"
+            "- TEMES: cada tema que es parla, amb els detalls concrets (xifres, imports, dates, noms d'equips, llocs, problemes, opcions).\n"
+            "- ACORDS: el que es decideix.\n"
+            "- TASQUES: què s'ha de fer, QUI (només si es diu o es dedueix clarament; poden ser diverses persones; si no, «sense responsable») i QUAN (si es diu).\n"
+            "- PENDENT: dubtes o temes que queden oberts.\n"
+            "No t'inventis res. Si un tros de la transcripció no s'entén, ignora'l.\n\nTRANSCRIPCIÓ:\n" + text)
+        try:
+            notes.append(f"[Minuts {minut(b[0])}–{minut(b[-1])}]\n" + ollama([{'role': 'user', 'content': prompt}], context=8192))
+        except Exception as e:
+            log(f'  tros {i}: no s\'han pogut fer les notes:', e)
+    avisar(aid, f"escrivint l'esborrany ({len(blocs) + 1}/{len(blocs) + 1})")
+    totes = '\n\n'.join(notes)
     prompt = (
-        f"Ets el secretari d'una reunió del Servei d'Enginyeria Oceanogràfica (SIO) de l'ICM-CSIC. "
-        f"A partir de la transcripció, escriu l'esborrany de l'acta en {idioma}.\n"
-        f"Reunió: {acta['titulo']} ({acta['fecha']}){' · projecte ' + acta['proyecto'] if acta['proyecto'] else ''}.\n"
-        f"Assistents: {assistents or 'vegeu la transcripció'}.\n\n"
+        f"Ets el secretari de la reunió. {cap}\n"
+        f"A partir de les NOTES de cada part de la reunió, escriu l'acta completa en {idioma}.\n"
         "Format: HTML senzill, sense <html> ni <body>, amb aquestes seccions:\n"
-        "<h2>Ordre del dia</h2> (llista <ol> dels temes tractats)\n"
-        "<h2>Desenvolupament</h2> (resum de cada tema en paràgrafs <p> curts: què es va dir i qui ho va proposar)\n"
+        "<h2>Ordre del dia</h2> (llista <ol> de TOTS els temes tractats)\n"
+        "<h2>Desenvolupament</h2> (un <h3> per tema i paràgrafs <p> amb el que es va dir, amb les xifres, dates i noms que hi surten)\n"
         "<h2>Acords</h2> (llista <ul>)\n"
-        "<h2>Tasques</h2> (llista <ul>: tasca — responsable — termini, si es diu)\n"
-        "Sigues fidel a la transcripció: no t'inventis res; si alguna cosa no s'entén, indica-ho amb [?]. "
-        "No copiïs la transcripció literalment: resumeix.\n\nTRANSCRIPCIÓ:\n" + text)
-    html = ollama([{'role': 'user', 'content': prompt}], context=context)
+        "<h2>Tasques</h2> (llista <ul>: tasca — responsable(s) — termini)\n"
+        "<h2>Temes pendents</h2> (llista <ul>, si n'hi ha)\n"
+        "MOLT IMPORTANT: no ometis cap tema, acord, xifra, data ni tasca de les notes; ajunta els que es repeteixen. "
+        "No t'inventis res i no assignis responsables que no surtin a les notes.\n\nNOTES:\n" + totes)
+    html = ollama([{'role': 'user', 'content': prompt}], context=min(32768, max(8192, int(len(totes) / 3) + 6144)))
     html = re.sub(r'^```(?:html)?\s*|\s*```\s*$', '', html.strip())
     # Tasques en format de llista per omplir la taula de tasques de l'acta
     tasques = []
     try:
         r = json.loads(ollama([{'role': 'user', 'content': (
-            "Extreu les tasques d'aquesta acta. Respon només amb JSON: "
-            '{"tareas": [{"texto": "...", "responsable": "...", "fecha": "AAAA-MM-DD o buit"}]}. '
-            "Si no n'hi ha, llista buida.\n\n" + html)}], json_format=True))
-        for t in (r.get('tareas') or [])[:50]:
+            "Extreu TOTES les tasques d'aquesta acta. Respon només amb JSON: "
+            '{"tareas": [{"texto": "...", "responsable": "Nom1, Nom2 (o buit si no es diu)", "fecha": "AAAA-MM-DD o buit"}]}. '
+            "No posis cap responsable que no surti a l'acta. Si no hi ha tasques, llista buida.\n\n" + html)}], json_format=True, context=12288))
+        for t in (r.get('tareas') or [])[:80]:
             if isinstance(t, dict) and str(t.get('texto', '')).strip():
                 data = str(t.get('fecha') or '')
-                tasques.append({'texto': str(t['texto']).strip()[:500], 'responsable': str(t.get('responsable') or '').strip()[:100],
+                resp = str(t.get('responsable') or '').strip()
+                if resp.lower() in ('sense responsable', 'sin responsable', 'none', 'n/a', '-'):
+                    resp = ''
+                tasques.append({'texto': str(t['texto']).strip()[:500], 'responsable': resp[:300],
                                 'fecha': data if re.fullmatch(r'\d{4}-\d{2}-\d{2}', data) else '', 'hecha': False})
     except Exception as e:
         log('no s\'han pogut extreure les tasques:', e)
@@ -277,7 +322,7 @@ def processar(p):
             noms = noms_de_les_veus(segments, p['acta'])
         avisar(aid, "escrivint l'esborrany de l'acta")
         try:
-            esborrany = esborrany_acta(segments, noms, p['acta'])
+            esborrany = esborrany_acta(aid, segments, noms, p['acta'])
         except Exception as e:
             log("  no s'ha pogut fer l'esborrany:", e)
     elif segments:

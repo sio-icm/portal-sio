@@ -104,6 +104,7 @@ const enviarSolicitud = async () => {
                      {{ dia }}
                    </div>
                 </div>
+                <p class="leyenda-tanc">{{ $t('pelagia.leyenda') }}</p>
               </div>
             </div>
 
@@ -195,13 +196,13 @@ const enviarSolicitud = async () => {
 
 /* Estados del día */
 .dia:hover:not(.ocupado) { background: #e0f2fe; }
-.dia.ocupado { background: #ffebee; color: #d32f2f; font-weight: bold; cursor: not-allowed; opacity: 0.7; }
-.dia.seleccionado { background: #0086c0; color: white; font-weight: bold; transform: scale(1.05); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+.dia.ocupado { background: #ffebee; color: #d32f2f; font-weight: bold; cursor: not-allowed; opacity: 0.85; border: 1px solid #f5c2c7; }
+.dia.seleccionado { background: #8cc63f; color: #012169; font-weight: bold; transform: scale(1.05); border: 1px solid #012169; }
+.leyenda-tanc { font-size: 0.75rem; color: #888; margin-top: 8px; }
 /* Avui, ben marcat */
 .dia.hoy { outline: 3px solid #012169; outline-offset: -3px; font-weight: bold; color: #012169; position: relative; }
 .dia.hoy::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #012169; }
-.dia.hoy.seleccionado { color: white; }
-.dia.hoy.seleccionado::after { background: white; }
+.dia.hoy.seleccionado { color: #012169; }
 
 /* ESTILOS DEL FORMULARIO */
 .formulario-animado { animation: fadeIn 0.4s ease-out; border-top: 2px dashed #eee; padding-top: 25px; }

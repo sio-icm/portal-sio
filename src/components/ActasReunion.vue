@@ -131,7 +131,17 @@ const todoSio = () => {
   for (const u of datos.value.usuarios) if (u.plantilla && !acta.value.asistentes.includes(u.id)) acta.value.asistentes.push(u.id)
 }
 
-// Tasques
+// Tasques. El responsable pot ser més d'una persona: noms separats per comes
+// (es poden triar de la llista 👥 o escriure, també gent de fora)
+const obertResp = ref(null)
+const nomsDe = (x) => (x.responsable || '').split(',').map(n => n.trim()).filter(Boolean)
+const teNom = (x, nom) => nomsDe(x).includes(nom)
+const alternarNom = (x, nom) => {
+  const n = nomsDe(x)
+  const i = n.indexOf(nom)
+  if (i >= 0) n.splice(i, 1); else n.push(nom)
+  x.responsable = n.join(', ')
+}
 const nuevaTarea = () => acta.value.tareas.push({ texto: '', responsable: '', fecha: '', hecha: false })
 
 const guardar = async (estado = acta.value.estado) => {
@@ -439,7 +449,14 @@ const imprimir = () => {
           <div v-for="(x, i) in acta.tareas" :key="i" class="tarea" :class="{ hecha: x.hecha }">
             <input v-model="x.hecha" type="checkbox" :aria-label="$t('intranet.actas.hecha')">
             <input v-model="x.texto" class="texto" maxlength="500" :placeholder="$t('intranet.actas.tareaPh')">
-            <input v-model="x.responsable" class="resp" maxlength="100" list="actas-personas" :placeholder="$t('intranet.actas.responsable')">
+            <div class="resp">
+              <input v-model="x.responsable" maxlength="300" :placeholder="$t('intranet.actas.responsables')">
+              <button type="button" class="btn-resp" :aria-expanded="obertResp === i" :title="$t('intranet.actas.triarPersones')" @click="obertResp = obertResp === i ? null : i">👥</button>
+              <div v-if="obertResp === i" class="pop-resp">
+                <label v-for="u in usuariosOrdenados" :key="u.id"><input type="checkbox" :checked="teNom(x, u.nombre)" @change="alternarNom(x, u.nombre)"> {{ u.nombre }}</label>
+                <button type="button" class="btn-mini" @click="obertResp = null">{{ $t('intranet.comun.cerrar') }}</button>
+              </div>
+            </div>
             <input v-model="x.fecha" type="date" :aria-label="$t('intranet.actas.fechaLimite')">
             <button type="button" class="btn-mini peligro" :aria-label="$t('intranet.comun.borrar')" @click="acta.tareas.splice(i, 1)">✕</button>
           </div>
@@ -531,7 +548,12 @@ const imprimir = () => {
 .incompleto { color: #b0731c !important; }
 .audios audio { height: 36px; max-width: 100%; }
 
-.tarea { display: grid; grid-template-columns: auto 1fr 180px 150px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+.resp { position: relative; display: flex; gap: 4px; }
+.resp input { flex: 1; min-width: 0; }
+.btn-resp { background: #f4f7f9; border: 1px solid #ccd5df; border-radius: 4px; cursor: pointer; padding: 0 8px; }
+.pop-resp { position: absolute; top: 100%; right: 0; z-index: 20; background: white; border: 1px solid #ccd5df; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.15); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 210px; font-size: 0.88rem; }
+.pop-resp label { display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; }
+.tarea { display: grid; grid-template-columns: auto 1fr 260px 150px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 .tarea.hecha .texto { text-decoration: line-through; color: #888; }
 
 .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
