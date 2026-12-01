@@ -111,6 +111,11 @@ def ollama_disponible():
         return False
 
 
+# Paraules que surten sovint a les reunions del SIO (es poden canviar amb VOCABULARI= a la configuració)
+VOCABULARI = ('Pelagia, ICM, CSIC, SIO, ICATMAR, boia Somorrostro, fondeig, fondejos, CTD, ADCP, Aquadopp, SAMI-pH, '
+              'Sea-Bird, datalogger, CR1000X, LoggerNet, NetCDF, ERDDAP, Nextcloud, intranet, BlueLab, campanya, '
+              'pressupost, fungibles, inventariable, Hespérides, Sarmiento de Gamboa, roseta, Niskin, salinòmetre.')
+
 IDIOMES = {'ca': 'català', 'es': 'castellà', 'en': 'anglès'}
 
 
@@ -148,6 +153,40 @@ def noms_de_les_veus(segments, acta):
     except Exception as e:
         log('no s\'han pogut deduir els noms:', e)
         return {}
+
+
+SEGMENTS_PER_LOT = 30  # fragments que es tradueixen alhora
+
+
+def traduir_al_catala(aid, segments):
+    """La transcripció sempre en català: Whisper transcriu tal com es parla (castellà i català
+    barrejats, que és el més fiable) i el model local tradueix al català el que no ho és.
+    L'original es guarda a cada fragment ('original'). Si un lot no es pot traduir, es queda com era."""
+    if CONF.get('TRADUIR', '1') == '0' or not segments:
+        return
+    lots = [segments[i:i + SEGMENTS_PER_LOT] for i in range(0, len(segments), SEGMENTS_PER_LOT)]
+    for k, lot in enumerate(lots, 1):
+        avisar(aid, f'traduint al català ({k}/{len(lots)})')
+        entrada = [s['texto'] for s in lot]
+        prompt = (
+            "Tradueix al català cadascun d'aquests fragments de la transcripció d'una reunió (llenguatge oral, castellà i català barrejats). "
+            "Si un fragment ja és en català, deixa'l igual. Mantén els noms propis, les sigles, les xifres i el to oral; "
+            "no resumeixis, no ajuntis fragments i no hi afegeixis res. "
+            f'Respon només amb JSON: {{"t": [...]}} amb exactament {len(entrada)} textos, en el mateix ordre.\n\n'
+            + json.dumps(entrada, ensure_ascii=False))
+        try:
+            r = json.loads(ollama([{'role': 'user', 'content': prompt}], json_format=True, context=8192, maxim=3500))
+            t = r.get('t') if isinstance(r, dict) else None
+            if isinstance(t, list) and len(t) == len(lot):
+                for s, x in zip(lot, t):
+                    x = str(x or '').strip()
+                    if x and x != s['texto']:
+                        s['original'] = s['texto']
+                        s['texto'] = x
+            else:
+                log(f'  lot {k}: la traducció no quadra; es deixa com estava')
+        except Exception as e:
+            log(f'  lot {k}: no s\'ha pogut traduir:', e)
 
 
 PARAULES_PER_TROS = 1400  # uns 10 minuts de reunió
@@ -265,8 +304,14 @@ def transcriure(p, fitxer):
     avisar(aid, 'transcrivint 0 %')
     model = WhisperModel(CONF['MODEL_WHISPER'], device='cpu', compute_type='int8', cpu_threads=int(CONF['FILS']))
     # Els noms dels assistents ajuden Whisper a escriure'ls bé
-    pista = 'Reunió del SIO. ' + ', '.join(p['acta']['asistentes'])
-    segs, info = model.transcribe(audio, beam_size=5, vad_filter=True, multilingual=True, initial_prompt=pista,
+    # Context per a Whisper: noms dels assistents i paraules del SIO (així les escriu bé)
+    pista = ('Reunió del Servei d\'Enginyeria Oceanogràfica (SIO) de l\'ICM-CSIC. Assistents: '
+             + ', '.join(p['acta']['asistentes'] + ([p['acta']['otros_asistentes']] if p['acta'].get('otros_asistentes') else []))
+             + '. ' + CONF.get('VOCABULARI', VOCABULARI))
+    # Si l'acta diu l'idioma, no se'l deixa endevinar (si no, salta d'idioma a mitja frase)
+    idioma = p['acta'].get('idioma') or ''
+    opcions = {'language': idioma, 'multilingual': False} if idioma else {'multilingual': True}
+    segs, info = model.transcribe(audio, beam_size=5, vad_filter=True, initial_prompt=pista, **opcions,
                                   condition_on_previous_text=False)
     segments, darrer = [], 0
     for s in segs:
@@ -339,6 +384,8 @@ def processar(p):
     if segments and ollama_disponible() and any(s['hablante'] for s in segments):
         avisar(aid, 'posant nom a les veus')
         noms = noms_de_les_veus(segments, p['acta'])
+    if segments and ollama_disponible():
+        traduir_al_catala(aid, segments)
     try:
         peticio('POST', f'/api/transcripcion/{aid}/resultado',
                 {'segmentos': segments, 'hablantes': noms, 'idioma': idioma, 'parcial': True}, temps=600)

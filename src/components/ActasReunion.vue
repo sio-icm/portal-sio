@@ -104,7 +104,7 @@ const abrirActa = (a) => {
   window.scrollTo?.({ top: 0 })
 }
 const nueva = () => abrirActa({
-  id: null, titulo: '', fecha: hoyIso(), hora: '', lugar: '',
+  id: null, titulo: '', fecha: hoyIso(), hora: '', lugar: '', idioma: '',
   proyecto_id: filtro.value && filtro.value !== 'dep' ? Number(filtro.value) : null,
   asistentes: props.sesion.usuario_id ? [props.sesion.usuario_id] : [], otros_asistentes: '',
   contenido: plantilla(), tareas: [], estado: 'esborrany', audios: [], puede_borrar: true
@@ -204,6 +204,10 @@ const guardarNombres = async (au) => {
   const r = await api(`/api/actas/audios/${au.id}/transcripcion`, json('PUT', { hablantes: transcripciones.value[au.id].hablantes }))
   if (r.ok) { transcripciones.value[au.id] = await r.json(); mensaje.value = t('intranet.actas.trNombresGuardados') }
 }
+// Text d'un fragment: en català (traduït) o, si es demana, tal com es va dir
+const verOriginal = ref({})
+const textoSeg = (au, s) => (verOriginal.value[au.id] && s.original) || s.texto
+const tieneOriginal = (tr) => (tr?.segmentos || []).some(s => s.original)
 const minuto = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 // Clicar un fragment el fa sonar
 const escuchar = (au, seg) => {
@@ -369,6 +373,7 @@ const imprimir = () => {
           <label class="ancho">{{ $t('intranet.actas.lugar') }}
             <input v-model="acta.lugar" maxlength="200" :placeholder="$t('intranet.actas.lugarPh')">
           </label>
+
         </div>
 
         <fieldset class="bloque">
@@ -430,11 +435,12 @@ const imprimir = () => {
                   <p v-for="(b, i) in bloques(transcripciones[au.id])" :key="i">
                     <button type="button" class="tiempo" :disabled="au.audio_borrado" @click="escuchar(au, b)">{{ minuto(b.inicio) }}</button>
                     <strong v-if="b.hablante">{{ nombreVoz(transcripciones[au.id], b.hablante) }}:</strong>
-                    {{ b.segs.map(s => s.texto).join(' ') }}
+                    {{ b.segs.map(s => textoSeg(au, s)).join(' ') }}
                   </p>
                   <p v-if="!transcripciones[au.id].segmentos.length" class="vacio">{{ $t('intranet.actas.trVacia') }}</p>
                 </div>
                 <button type="button" class="btn-mini" @click="descargarTexto(au)">⬇️ {{ $t('intranet.actas.trDescargar') }}</button>
+                <label v-if="tieneOriginal(transcripciones[au.id])" class="ver-original"><input v-model="verOriginal[au.id]" type="checkbox"> {{ $t('intranet.actas.trOriginal') }}</label>
               </div>
             </li>
           </ul>
@@ -514,6 +520,7 @@ const imprimir = () => {
 .tr-texto p { margin: 6px 0; }
 .tiempo { background: #eef3f9; border: none; border-radius: 3px; color: #1d5f8c; font-family: monospace; font-size: 0.78rem; padding: 1px 5px; cursor: pointer; margin-right: 4px; }
 .tiempo:disabled { cursor: default; }
+.ver-original { margin-left: 12px; font-size: 0.85rem; color: #555; cursor: pointer; }
 
 .barra-lista { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .filtro { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: bold; color: #012169; }

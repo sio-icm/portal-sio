@@ -306,6 +306,8 @@ const subirArchivo = async (ev) => {
           <li><strong>{{ $t('intranet.actas.paso2Titulo') }}</strong> {{ $t('intranet.actas.paso2') }}
             <em class="ejemplo">{{ $t('intranet.actas.paso2Ejemplo') }}</em></li>
           <li><strong>{{ $t('intranet.actas.paso3Titulo') }}</strong> {{ $t('intranet.actas.paso3') }}</li>
+          <li><strong>{{ $t('intranet.actas.paso4Titulo') }}</strong> {{ $t('intranet.actas.paso4') }}</li>
+          <li><strong>{{ $t('intranet.actas.paso5Titulo') }}</strong> {{ $t('intranet.actas.paso5') }}</li>
         </ol>
         <label class="confirmar"><input v-model="avisados" type="checkbox"> {{ $t('intranet.actas.confirmoAvisados') }}</label>
         <footer>
@@ -352,6 +354,7 @@ const subirArchivo = async (ev) => {
 .pasos { padding-left: 20px; margin: 6px 0 12px; line-height: 1.45; }
 .pasos li { margin-bottom: 8px; }
 .ejemplo { display: block; color: #1d5f8c; margin-top: 2px; }
+.consejos { margin: -4px 0 10px; font-size: 0.88rem; }
 .confirmar { display: flex; gap: 8px; align-items: flex-start; background: #f0f4f8; border-radius: 6px; padding: 10px 12px; font-weight: bold; color: #012169; cursor: pointer; }
 .confirmar input { margin-top: 3px; width: 18px; height: 18px; }
 .ventana footer { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }

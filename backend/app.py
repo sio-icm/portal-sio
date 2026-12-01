@@ -3121,7 +3121,10 @@ def validar_acta(conexion, datos):
     estado = datos.get('estado', 'esborrany')
     if estado not in ESTADOS_ACTA:
         return None, "Datos incorrectos"
-    return {'titulo': titulo, 'fecha': fecha.isoformat(), 'hora': hora, 'lugar': lugar, 'proyecto_id': proyecto_id,
+    idioma = datos.get('idioma', '') or ''
+    if idioma not in ('', 'es', 'ca', 'en'):
+        return None, "Datos incorrectos"
+    return {'titulo': titulo, 'fecha': fecha.isoformat(), 'hora': hora, 'lugar': lugar, 'proyecto_id': proyecto_id, 'idioma': idioma,
             'asistentes': json_lib.dumps(asistentes), 'otros_asistentes': otros, 'contenido': contenido,
             'tareas': json_lib.dumps(tareas, ensure_ascii=False), 'estado': estado}, None
 
@@ -3351,6 +3354,9 @@ def crear_tablas_transcripcion():
                           ('transcripcion_progreso', "TEXT NOT NULL DEFAULT ''")):
         if columna not in columnas:
             conexion.execute(f'ALTER TABLE actas_audios ADD COLUMN {columna} {tipo}')
+    # Idioma de la reunió: 'es', 'ca', 'en' o '' (barrejat / no se sap)
+    if 'idioma' not in {c['name'] for c in conexion.execute('PRAGMA table_info(actas)')}:
+        conexion.execute("ALTER TABLE actas ADD COLUMN idioma TEXT NOT NULL DEFAULT ''")
     conexion.commit()
     conexion.close()
 
@@ -3465,7 +3471,7 @@ def transcripciones_pendientes():
         poner_ajuste(conexion, 'transcripcion_maquina', str(request.headers['X-Maquina'])[:100])
     conexion.commit()
     filas = conexion.execute(
-        "SELECT au.id, au.formato, au.bytes, au.duracion, au.acta_id, a.titulo, a.fecha, a.asistentes, a.otros_asistentes, "
+        "SELECT au.id, au.formato, au.bytes, au.duracion, au.acta_id, a.titulo, a.fecha, a.asistentes, a.otros_asistentes, a.idioma, "
         "a.proyecto_id FROM actas_audios au JOIN actas a ON a.id = au.acta_id "
         "WHERE au.completo = 1 AND au.archivo != '' AND (au.transcripcion_estado = 'pendent' OR (au.transcripcion_estado = 'processant' "
         "AND (au.transcripcion_inicio IS NULL OR au.transcripcion_inicio <= datetime('now', ?)))) ORDER BY au.id",
@@ -3482,7 +3488,7 @@ def transcripciones_pendientes():
                            'acta': {'id': f['acta_id'], 'titulo': f['titulo'], 'fecha': f['fecha'],
                                     'proyecto': proyectos.get(f['proyecto_id'], ''),
                                     'asistentes': [nombres[i] for i in ids if i in nombres],
-                                    'otros_asistentes': f['otros_asistentes']}})
+                                    'otros_asistentes': f['otros_asistentes'], 'idioma': f['idioma']}})
     conexion.close()
     return jsonify(pendientes)
 
@@ -3533,8 +3539,11 @@ def resultado_transcripcion(aid):
         segmentos = []
         for s in (datos.get('segmentos') or [])[:20000]:
             try:
-                segmentos.append({'inicio': round(float(s.get('inicio', 0)), 2), 'fin': round(float(s.get('fin', 0)), 2),
-                                  'hablante': str(s.get('hablante', '') or '')[:40], 'texto': str(s.get('texto', '') or '')[:5000]})
+                seg = {'inicio': round(float(s.get('inicio', 0)), 2), 'fin': round(float(s.get('fin', 0)), 2),
+                       'hablante': str(s.get('hablante', '') or '')[:40], 'texto': str(s.get('texto', '') or '')[:5000]}
+                if s.get('original'):
+                    seg['original'] = str(s['original'])[:5000]  # el que es va dir, abans de traduir-ho al català
+                segmentos.append(seg)
             except (TypeError, ValueError, AttributeError):
                 continue
         hablantes = datos.get('hablantes') if isinstance(datos.get('hablantes'), dict) else {}
