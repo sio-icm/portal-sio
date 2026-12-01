@@ -724,6 +724,8 @@ export default {
     trPendiente: { ca: "Pendent de transcriure (quan l'ordinador de transcripció estigui encès)", es: 'Pendiente de transcribir (cuando el ordenador de transcripción esté encendido)', en: 'Waiting to be transcribed (when the transcription computer is on)' },
     trProcesando: { ca: 'Transcrivint', es: 'Transcribiendo', en: 'Transcribing' },
     trError: { ca: "No s'ha pogut transcriure.", es: 'No se ha podido transcribir.', en: 'Could not be transcribed.' },
+    trConfirmarRehacer: { ca: "Aquesta gravació ja està transcrita. Tornar-la a transcriure tarda més d'una hora i en substituirà la transcripció, els noms de les veus i l'esborrany. Continuar?", es: 'Esta grabación ya está transcrita. Volver a transcribirla tarda más de una hora y sustituirá la transcripción, los nombres de las voces y el borrador. ¿Continuar?', en: 'This recording is already transcribed. Transcribing it again takes over an hour and will replace the transcript, voice names and draft. Continue?' },
+    trConfirmarReiniciar: { ca: "Ja s'està transcrivint. Vols tornar a començar des del principi?", es: 'Ya se está transcribiendo. ¿Quieres volver a empezar desde el principio?', en: 'It is already being transcribed. Start again from the beginning?' },
     trTranscribir: { ca: 'Transcriure', es: 'Transcribir', en: 'Transcribe' },
     trReintentar: { ca: 'Tornar a transcriure', es: 'Volver a transcribir', en: 'Transcribe again' },
     trVer: { ca: 'Veure la transcripció', es: 'Ver la transcripción', en: 'Show transcript' },

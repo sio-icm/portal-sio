@@ -231,6 +231,9 @@ const descargarTexto = (au) => {
   a.click()
 }
 const retranscribir = async (au) => {
+  // Tornar a fer una transcripció que ja hi és tarda més d'una hora i la substitueix: millor preguntar-ho
+  if (au.transcripcion_estado === 'feta' && !confirm(t('intranet.actas.trConfirmarRehacer'))) return
+  if (au.transcripcion_estado === 'processant' && !confirm(t('intranet.actas.trConfirmarReiniciar'))) return
   const r = await api(`/api/actas/audios/${au.id}/transcribir`, { method: 'POST' })
   if (r.ok) refrescarAudios()
 }
