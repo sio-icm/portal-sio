@@ -37,6 +37,13 @@ export default {
 
   inicio: {
     titulo: 'Servicio de Ingeniería Oceanográfica (SIO) · ICM-CSIC',
+    boia: {
+      directe: "Datos en directo",
+      titulo: "Boya oceanográfica del Somorrostro",
+      texto: "Fondeada frente a la playa del Somorrostro (Barcelona), a unos 1,5 km de la costa, la boya mide de forma continua el viento, la temperatura del aire y del agua, la corriente y la humedad. Antes era de ICATMAR; ahora es del ICM y la mantiene el SIO. Los datos se pueden consultar en abierto, en tiempo real.",
+      boton: "Ver los datos de la boya",
+      alt: "La boya oceanográfica del Somorrostro en el mar, frente a Barcelona"
+    },
     carrusel: {
       peces: {
         texto: 'Apoyo técnico especializado en el ámbito de las ciencias del mar',

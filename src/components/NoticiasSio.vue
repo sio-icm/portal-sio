@@ -42,7 +42,7 @@ const noticias = [
   {
     fecha: '2026-08-11', imagen: '/fotos/noticias/somorrostro-portada.webp', ampliada: '/fotos/noticias/somorrostro-boia.webp',
     galeria: ['/fotos/noticias/somorrostro-grua.webp', '/fotos/noticias/somorrostro-fondeig.webp', '/fotos/noticias/somorrostro-zodiac.webp'],
-    enlace: 'https://www.icatmar.cat/boiasomorrostro/#SECTION=observations&TIMESCALE=1h&PANEL=compact'
+    enlace: 'https://iot.icm.csic.es/boiasomorrostro/#SECTION=observations&TIMESCALE=1h&PANEL=compact'
   }
 ]
 
