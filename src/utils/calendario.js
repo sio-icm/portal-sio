@@ -9,6 +9,7 @@ const idioma = () => i18n.global.locale.value
 export const TIPOS_CALENDARIO = [
   { valor: 'teletreball', get etiqueta() { return t('intranet.tipos.calendario.teletreball') }, icono: '🏠', color: '#6f42c1', fuera: true },
   { valor: 'campanya', get etiqueta() { return t('intranet.tipos.calendario.campanya') }, icono: '🚢', color: '#0086c0', fuera: true },
+  { valor: 'servei', get etiqueta() { return t('intranet.tipos.calendario.servei') }, icono: '🧰', color: '#8a5a00', fuera: true },
   { valor: 'vacances', get etiqueta() { return t('intranet.tipos.calendario.vacances') }, icono: '🌴', color: '#20a39e', fuera: true },
   { valor: 'baixa', get etiqueta() { return t('intranet.tipos.calendario.baixa') }, icono: '🩺', color: '#b02a37', fuera: true },
   { valor: 'absencia', get etiqueta() { return t('intranet.tipos.calendario.absencia') }, icono: '⏳', color: '#c2255c', fuera: true },

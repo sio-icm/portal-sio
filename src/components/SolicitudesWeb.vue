@@ -42,6 +42,7 @@ const abrir = async (id) => {
   const r = await api(`/api/solicitudes/${id}`)
   if (!r.ok) { error.value = t('intranet.comun.errorDesconocido'); return }
   actual.value = await r.json()
+  prepararRegistro(actual.value)
   window.scrollTo?.({ top: 0, behavior: 'smooth' })
 }
 const volver = async () => { actual.value = null; await cargar(); emit('cambio') }
@@ -92,6 +93,36 @@ const enviarRespuesta = async () => {
     mensaje.value = t('intranet.solicitudes.enviada')
   } finally { enviando.value = false }
 }
+// ---------- Registrar el servei ----------
+const registro = ref({ personas: [], reserva: true, calendario: true, diario: true, servicios: true })
+const registrando = ref(false)
+const prepararRegistro = (d) => {
+  registro.value = {
+    personas: [...(d.personas || [])],
+    reserva: d.puede_reservar && !d.reserva_ids.length,
+    calendario: !!d.dias.length && !d.calendario_ids?.length,
+    diario: !d.nota_id,
+    servicios: !d.pagina_id
+  }
+}
+const alternarPersona = (id) => {
+  const p = registro.value.personas
+  const i = p.indexOf(id)
+  if (i >= 0) p.splice(i, 1); else p.push(id)
+}
+const registrar = async () => {
+  registrando.value = true; error.value = ''
+  try {
+    const r = await api(`/api/solicitudes/${actual.value.id}/registrar`, json('POST', registro.value))
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) { error.value = traducirError(d.error) || t('intranet.comun.errorDesconocido'); return }
+    refrescar(d); prepararRegistro(d)
+    mensaje.value = t('intranet.solicitudes.registrado')
+  } finally { registrando.value = false }
+}
+const todoHecho = computed(() => actual.value && !!actual.value.pagina_id && !!actual.value.nota_id
+  && (!actual.value.puede_reservar || actual.value.reserva_ids.length) && (!actual.value.dias.length || actual.value.calendario_ids?.length))
+
 const pasarCalendario = async () => {
   if (!confirm(t('intranet.solicitudes.confirmarReserva'))) return
   const r = await api(`/api/solicitudes/${actual.value.id}/reserva`, { method: 'POST' })
@@ -161,10 +192,6 @@ const borrar = async () => {
         <pre class="cuerpo">{{ actual.cuerpo }}</pre>
 
         <div class="acciones">
-          <template v-if="actual.puede_reservar">
-            <button v-if="!actual.reserva_ids.length" type="button" class="btn-cal" @click="pasarCalendario">📅 {{ $t('intranet.solicitudes.pasarCalendario') }}</button>
-            <span v-else class="firmado">✔ {{ $t('intranet.solicitudes.yaEnCalendario', { n: actual.reserva_ids.length }) }}</span>
-          </template>
           <label class="cambiar">{{ $t('intranet.solicitudes.estado') }}
             <select :value="actual.estado" @change="cambiarEstado($event.target.value)">
               <option v-for="e in ESTADOS" :key="e" :value="e">{{ $t('intranet.solicitudes.estados.' + e) }}</option>
@@ -172,6 +199,32 @@ const borrar = async () => {
           </label>
           <button v-if="sesion.es_admin" type="button" class="btn-mini peligro" @click="borrar">🗑️</button>
         </div>
+      </section>
+
+      <!-- Registrar el servei: calendari, diari i carpeta «Serveis» -->
+      <section class="caja registro">
+        <h3>🧰 {{ $t('intranet.solicitudes.registrarTitulo') }}</h3>
+        <p class="nota">{{ $t('intranet.solicitudes.registrarAyuda') }}</p>
+        <div class="personas">
+          <span>{{ $t('intranet.solicitudes.implicados') }}</span>
+          <button v-for="u in (actual.equipo || []).filter(u => u.plantilla || registro.personas.includes(u.id))" :key="u.id" type="button"
+            class="chip" :class="{ on: registro.personas.includes(u.id) }" :aria-pressed="registro.personas.includes(u.id)"
+            @click="alternarPersona(u.id)">{{ registro.personas.includes(u.id) ? '✓ ' : '' }}{{ u.nombre }}</button>
+        </div>
+        <div class="opciones">
+          <label v-if="actual.puede_reservar"><input v-model="registro.reserva" type="checkbox" :disabled="!!actual.reserva_ids.length">
+            📅 {{ $t('intranet.solicitudes.optReserva') }} <span v-if="actual.reserva_ids.length" class="hecho">✔</span></label>
+          <label v-if="actual.dias.length"><input v-model="registro.calendario" type="checkbox" :disabled="!!actual.calendario_ids?.length">
+            👥 {{ $t('intranet.solicitudes.optCalendario') }} <span v-if="actual.calendario_ids?.length" class="hecho">✔</span></label>
+          <label><input v-model="registro.diario" type="checkbox" :disabled="!!actual.nota_id">
+            📓 {{ $t('intranet.solicitudes.optDiario') }} <span v-if="actual.nota_id" class="hecho">✔</span></label>
+          <label><input v-model="registro.servicios" type="checkbox" :disabled="!!actual.pagina_id">
+            📁 {{ $t('intranet.solicitudes.optServicios') }}
+            <a v-if="actual.pagina_id" :href="`/intranet?doc=${actual.pagina_id}`" class="hecho">✔ {{ $t('intranet.solicitudes.verPagina') }}</a></label>
+        </div>
+        <p v-if="registro.calendario && actual.dias.length && !actual.calendario_ids?.length && !registro.personas.length" class="aviso-reg">⚠️ {{ $t('intranet.solicitudes.sinPersonas') }}</p>
+        <button v-if="!todoHecho" type="button" class="btn-cal" :disabled="registrando" @click="registrar">✅ {{ $t('intranet.solicitudes.registrar') }}</button>
+        <p v-else class="firmado">✔ {{ $t('intranet.solicitudes.todoRegistrado') }}</p>
       </section>
 
       <!-- Respostes -->
@@ -255,6 +308,13 @@ const borrar = async () => {
 .cambiar, .enviar label { display: flex; gap: 6px; align-items: center; font-size: 0.88rem; }
 select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #ccd5df; border-radius: 4px; }
 textarea { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.registro .personas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 0.88rem; color: #444; }
+.chip { border: 1px solid #b9c6d6; background: white; color: #333; border-radius: 14px; padding: 4px 11px; cursor: pointer; font-size: 0.85rem; }
+.chip.on { background: #012169; border-color: #012169; color: white; }
+.opciones { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; font-size: 0.9rem; }
+.opciones label { display: flex; gap: 8px; align-items: center; }
+.hecho { color: #1e6b34; font-weight: bold; }
+.aviso-reg { color: #7a4300; font-size: 0.85rem; margin: 0 0 8px; }
 .btn-cal { background: #198754; color: white; border: none; border-radius: 6px; padding: 8px 14px; font-weight: bold; cursor: pointer; }
 .btn-principal { background: #012169; color: white; border: none; padding: 9px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; }
 .btn-principal:disabled { opacity: 0.5; cursor: not-allowed; }

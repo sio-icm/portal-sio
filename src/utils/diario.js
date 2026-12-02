@@ -6,6 +6,7 @@ const t = (...a) => i18n.global.t(...a)
 // en los dos sitios.
 export const TIPOS_NOTA = [
   { valor: 'campanya', get etiqueta() { return t('intranet.tipos.nota.campanya') }, color: '#0086c0' },
+  { valor: 'servei', get etiqueta() { return t('intranet.tipos.nota.servei') }, color: '#8a5a00' },
   { valor: 'desenvolupament', get etiqueta() { return t('intranet.tipos.nota.desenvolupament') }, color: '#6f42c1' },
   { valor: 'manteniment', get etiqueta() { return t('intranet.tipos.nota.manteniment') }, color: '#fd7e14' },
   { valor: 'calibratge', get etiqueta() { return t('intranet.tipos.nota.calibratge') }, color: '#20a39e' },

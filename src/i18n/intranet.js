@@ -40,6 +40,7 @@ export default {
     calendario: {
       teletreball: { ca: 'Teletreball', es: 'Teletrabajo', en: 'Remote work' },
       campanya: { ca: 'Campanya / fora', es: 'Campaña / fuera', en: 'Campaign / away' },
+      servei: { ca: 'Servei (Pelagia, tancs, préstec...)', es: 'Servicio (Pelagia, tanques, préstamo...)', en: 'Service (Pelagia, tanks, loan...)' },
       vacances: { ca: 'Vacances', es: 'Vacaciones', en: 'Holidays' },
       baixa: { ca: 'Baixa / permís', es: 'Baja / permiso', en: 'Leave' },
       absencia: { ca: 'Absència (metge, gestions...)', es: 'Ausencia (médico, gestiones...)', en: 'Absence (doctor, errands...)' },
@@ -55,6 +56,7 @@ export default {
     },
     nota: {
       campanya: { ca: 'Campanya de mar', es: 'Campaña de mar', en: 'Sea campaign' },
+      servei: { ca: 'Servei (Pelagia, tancs, préstec...)', es: 'Servicio (Pelagia, tanques, préstamo...)', en: 'Service (Pelagia, tanks, loan...)' },
       desenvolupament: { ca: 'Desenvolupament', es: 'Desarrollo', en: 'Development' },
       manteniment: { ca: 'Manteniment', es: 'Mantenimiento', en: 'Maintenance' },
       calibratge: { ca: 'Calibratge', es: 'Calibración', en: 'Calibration' },
@@ -93,6 +95,7 @@ export default {
   errores: {
     'Esta solicitud no tiene días que reservar': { ca: 'Aquesta sol·licitud no té dies per reservar', es: 'Esta solicitud no tiene días que reservar', en: 'This request has no days to book' },
     'Envío no configurado en el servidor': { ca: 'El correu no està configurat al servidor', es: 'Envío no configurado en el servidor', en: 'Email is not configured on the server' },
+    'Escribe qué hace falta': { ca: 'Escriu què cal', es: 'Escribe qué hace falta', en: 'Say what is needed' },
     'Escribe la respuesta': { ca: 'Escriu la resposta', es: 'Escribe la respuesta', en: 'Write the reply' },
     'No se ha podido enviar el correo': { ca: "No s'ha pogut enviar el correu", es: 'No se ha podido enviar el correo', en: 'The email could not be sent' },
     'Pon un título al acta': { ca: "Posa un títol a l'acta", es: 'Pon un título al acta', en: 'Give the minutes a title' },
@@ -892,7 +895,73 @@ export default {
     notas: { ca: 'Notes internes', es: 'Notas internas', en: 'Internal notes' },
     notasPh: { ca: 'Només les veu el SIO (qui se n\'encarrega, què falta...).', es: 'Solo las ve el SIO (quién se encarga, qué falta...).', en: 'Only visible to SIO (who is handling it, what is missing...).' },
     guardado: { ca: 'Desat.', es: 'Guardado.', en: 'Saved.' },
+    registrarTitulo: { ca: 'Registrar el servei', es: 'Registrar el servicio', en: 'Record the service' },
+    registrarAyuda: { ca: "Marqueu qui del SIO hi participa: surt al calendari com a «Servei» (compta per als avisos de falta de personal), queda una nota al diari d'activitat i una pàgina a Documentació › Serveis amb els documents.", es: 'Marcad quién del SIO participa: sale en el calendario como «Servicio» (cuenta para los avisos de falta de personal), queda una nota en el diario de actividad y una página en Documentación › Servicios con los documentos.', en: 'Mark who from SIO takes part: they appear in the calendar as «Service» (counts for staff shortage warnings), with a note in the activity log and a page in Documents › Services with the files.' },
+    implicados: { ca: 'Personal del SIO implicat:', es: 'Personal del SIO implicado:', en: 'SIO staff involved:' },
+    optReserva: { ca: 'Reservar el recurs al calendari (els dies demanats)', es: 'Reservar el recurso en el calendario (los días pedidos)', en: 'Book the resource in the calendar (requested days)' },
+    optCalendario: { ca: 'Posar les persones implicades al calendari', es: 'Poner a las personas implicadas en el calendario', en: 'Put the people involved in the calendar' },
+    optDiario: { ca: "Nota al diari d'activitat", es: 'Nota en el diario de actividad', en: 'Note in the activity log' },
+    optServicios: { ca: 'Desar la sol·licitud i els documents a Documentació › Serveis', es: 'Guardar la solicitud y los documentos en Documentación › Servicios', en: 'Save the request and files in Documents › Services' },
+    verPagina: { ca: 'veure la pàgina', es: 'ver la página', en: 'open the page' },
+    sinPersonas: { ca: 'No heu marcat ningú: al calendari no hi sortirà cap persona.', es: 'No habéis marcado a nadie: en el calendario no saldrá ninguna persona.', en: 'Nobody selected: no people will be added to the calendar.' },
+    registrar: { ca: 'Acceptar i registrar', es: 'Aceptar y registrar', en: 'Accept and record' },
+    registrado: { ca: 'Servei registrat.', es: 'Servicio registrado.', en: 'Service recorded.' },
+    todoRegistrado: { ca: 'Servei registrat: calendari, diari i documents.', es: 'Servicio registrado: calendario, diario y documentos.', en: 'Service recorded: calendar, log and documents.' },
     confirmarBorrar: { ca: 'Segur que vols esborrar aquesta sol·licitud?', es: '¿Seguro que quieres borrar esta solicitud?', en: 'Delete this request?' }
+  },
+
+  necesidades: {
+    tabCompras: { ca: 'Compres', es: 'Compras', en: 'Purchases' },
+    tabPresupuesto: { ca: 'Petició de pressupost', es: 'Petición de presupuesto', en: 'Budget request' },
+    titulo: { ca: 'Petició de pressupost anual', es: 'Petición de presupuesto anual', en: 'Annual budget request' },
+    ayuda: { ca: "Apunteu aquí, en quant ho veieu, el material inventariable que caldrà comprar (instruments, informàtica, màquines...): què és, quant costa aproximadament i per què cal. Quan toqui fer la petició anual de pressupost, estarà tot recollit per categories i prioritats, i es pot descarregar o imprimir.", es: 'Apuntad aquí, en cuanto lo veáis, el material inventariable que hará falta comprar (instrumentos, informática, máquinas...): qué es, cuánto cuesta aproximadamente y por qué hace falta. Cuando toque hacer la petición anual de presupuesto, estará todo recogido por categorías y prioridades, y se puede descargar o imprimir.', en: 'Note here, as soon as you see it, the equipment that will need buying (instruments, IT, machines...): what it is, its approximate cost and why it is needed. When the annual budget request is due, everything is collected by category and priority, and can be downloaded or printed.' },
+    nueva: { ca: 'Afegir una necessitat', es: 'Añadir una necesidad', en: 'Add a need' },
+    anyo: { ca: 'Petició de', es: 'Petición de', en: 'Request for' },
+    peticionDe: { ca: 'Petició de pressupost de', es: 'Petición de presupuesto de', en: 'Budget request for' },
+    conceptoPh: { ca: 'Ex.: Portàtil per al processament de dades del ADCP', es: 'Ej.: Portátil para el procesado de datos del ADCP', en: 'E.g. Laptop for ADCP data processing' },
+    justificacionPh: { ca: 'Per què cal? (ex.: el CTD actual té 15 anys i el sensor d\'oxigen falla)', es: '¿Por qué hace falta? (ej.: el CTD actual tiene 15 años y el sensor de oxígeno falla)', en: 'Why is it needed? (e.g. the current CTD is 15 years old and the oxygen sensor fails)' },
+    enlacePh: { ca: 'Enllaç al producte o proveïdor (opcional)', es: 'Enlace al producto o proveedor (opcional)', en: 'Link to the product or supplier (optional)' },
+    importeCalc: { ca: 'Import estimat: {importe}', es: 'Importe estimado: {importe}', en: 'Estimated amount: {importe}' },
+    importeAprobado: { ca: 'Import aprovat (€)', es: 'Importe aprobado (€)', en: 'Approved amount (€)' },
+    guardada: { ca: 'Desat.', es: 'Guardado.', en: 'Saved.' },
+    confirmarBorrar: { ca: 'Segur que vols esborrar «{concepto}»?', es: '¿Seguro que quieres borrar «{concepto}»?', en: 'Delete «{concepto}»?' },
+    ninguna: { ca: 'Encara no hi ha res apuntat per a la petició de {anyo}.', es: 'Todavía no hay nada apuntado para la petición de {anyo}.', en: 'Nothing noted yet for the {anyo} request.' },
+    total: { ca: 'Total', es: 'Total', en: 'Total' },
+    aprobado: { ca: 'Aprovat', es: 'Aprobado', en: 'Approved' },
+    imprimir: { ca: 'Imprimir / PDF', es: 'Imprimir / PDF', en: 'Print / PDF' },
+    tituloImpr: { ca: 'Petició de pressupost {anyo} — material inventariable', es: 'Petición de presupuesto {anyo} — material inventariable', en: 'Budget request {anyo} — equipment' },
+    servicio: { ca: "Servei d'Enginyeria Oceanogràfica (SIO) · Institut de Ciències del Mar (ICM-CSIC)", es: 'Servicio de Ingeniería Oceanográfica (SIO) · Instituto de Ciencias del Mar (ICM-CSIC)', en: 'Oceanographic Engineering Service (SIO) · Institute of Marine Sciences (ICM-CSIC)' },
+    col: {
+      categoria: { ca: 'Categoria', es: 'Categoría', en: 'Category' },
+      concepto: { ca: 'Què cal', es: 'Qué hace falta', en: 'Item' },
+      cantidad: { ca: 'Quantitat', es: 'Cantidad', en: 'Quantity' },
+      precio: { ca: 'Preu unitari (€)', es: 'Precio unitario (€)', en: 'Unit price (€)' },
+      importe: { ca: 'Import (€)', es: 'Importe (€)', en: 'Amount (€)' },
+      prioridad: { ca: 'Prioritat', es: 'Prioridad', en: 'Priority' },
+      estado: { ca: 'Estat', es: 'Estado', en: 'Status' },
+      solicitante: { ca: 'Qui ho proposa', es: 'Quién lo propone', en: 'Proposed by' },
+      justificacion: { ca: 'Justificació', es: 'Justificación', en: 'Justification' },
+      enlace: { ca: 'Enllaç / proveïdor', es: 'Enlace / proveedor', en: 'Link / supplier' }
+    },
+    cat: {
+      instrumentacio: { ca: 'Instrumentació', es: 'Instrumentación', en: 'Instrumentation' },
+      informatica: { ca: 'Informàtica', es: 'Informática', en: 'IT' },
+      maquinaria: { ca: 'Maquinària i taller', es: 'Maquinaria y taller', en: 'Machinery and workshop' },
+      vehicles: { ca: 'Embarcacions i vehicles', es: 'Embarcaciones y vehículos', en: 'Boats and vehicles' },
+      altres: { ca: 'Altres', es: 'Otros', en: 'Other' }
+    },
+    prio: {
+      alta: { ca: 'Alta', es: 'Alta', en: 'High' },
+      mitjana: { ca: 'Mitjana', es: 'Media', en: 'Medium' },
+      baixa: { ca: 'Baixa', es: 'Baja', en: 'Low' }
+    },
+    estado: {
+      proposta: { ca: 'Proposta', es: 'Propuesta', en: 'Proposed' },
+      inclosa: { ca: 'Inclosa a la petició', es: 'Incluida en la petición', en: 'Included in request' },
+      aprovada: { ca: 'Aprovada', es: 'Aprobada', en: 'Approved' },
+      denegada: { ca: 'Denegada', es: 'Denegada', en: 'Denied' },
+      comprada: { ca: 'Comprada', es: 'Comprada', en: 'Bought' }
+    }
   },
 
   paginas: {

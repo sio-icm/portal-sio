@@ -620,7 +620,7 @@ def modificar_proyecto(id):
 # USUARIOS Y DIARIO DE ACTIVIDAD
 # =======================================================
 
-TIPOS_NOTA = ['campanya', 'desenvolupament', 'manteniment', 'calibratge',
+TIPOS_NOTA = ['campanya', 'servei', 'desenvolupament', 'manteniment', 'calibratge',
               'divulgacio', 'formacio', 'reunio', 'gestio', 'altres']
 VISIBILIDADES = ['interna', 'publica']
 # Temps dedicat a una nota: intervals d'hores (el mateix a src/utils/diario.js)
@@ -1135,8 +1135,9 @@ def cambiar_mi_contrasena():
 # Tipus d'entrada del calendari. FUERA_DEL_CENTRO = la persona no és al centre
 # (compta per a l'avís de falta de personal). AUSENCIAS_PATRON = el patró no pot
 # sortir amb la Pelagia (una «campanya» pot ser la mateixa sortida, no avisa).
-TIPOS_CALENDARIO = ['teletreball', 'campanya', 'vacances', 'baixa', 'absencia', 'formacio', 'reunio', 'altres']
-FUERA_DEL_CENTRO = {'teletreball', 'campanya', 'vacances', 'baixa', 'formacio'}
+TIPOS_CALENDARIO = ['teletreball', 'campanya', 'servei', 'vacances', 'baixa', 'absencia', 'formacio', 'reunio', 'altres']
+# «servei»: persona ocupada en un servei (Pelagia, tancs, préstec...): compta com a no disponible
+FUERA_DEL_CENTRO = {'teletreball', 'campanya', 'servei', 'vacances', 'baixa', 'formacio'}
 # Per a l'avís de falta de personal també compta l'absència d'unes hores (metge, gestions...);
 # per als altres avisos (reserves, compromisos que coincideixen) no.
 FUERA_PARA_PERSONAL = FUERA_DEL_CENTRO | {'absencia'}
@@ -1392,7 +1393,7 @@ def calcular_avisos(conexion, desde, hasta):
     return avisos
 
 
-ETIQUETAS_CALENDARIO = {'teletreball': 'teletreball', 'campanya': 'campanya', 'vacances': 'vacances',
+ETIQUETAS_CALENDARIO = {'teletreball': 'teletreball', 'campanya': 'campanya', 'servei': 'servei', 'vacances': 'vacances',
                         'baixa': 'baixa', 'absencia': 'absència', 'formacio': 'formació', 'reunio': 'reunió', 'altres': 'altres'}
 NOMBRE_RECURSO = {'pelagia': 'Pelagia', 'tanc': 'Tanc de proves', 'instrument': 'Instrument'}
 
@@ -3838,9 +3839,17 @@ def solicitud_json(conexion, fila, completa=False):
         i = conexion.execute('SELECT nombre, numero_serie FROM instrumentos WHERE id = ?', (fila['instrumento_id'],)).fetchone()
         d['instrumento'] = (i['nombre'] + (f" ({i['numero_serie']})" if i['numero_serie'] else '')) if i else ''
     d['puede_reservar'] = fila['tipo'] in RECURSO_DE_SOLICITUD and bool(d['dias'])
+    for c in ('personas', 'calendario_ids'):
+        if c in d:
+            try:
+                d[c] = json_lib.loads(d[c] or '[]')
+            except ValueError:
+                d[c] = []
     if completa:
         d['mensajes'] = [dict(m) for m in conexion.execute(
             'SELECT * FROM solicitudes_mensajes WHERE solicitud_id = ? ORDER BY id', (fila['id'],))]
+        d['equipo'] = [dict(u) for u in conexion.execute(
+            'SELECT id, nombre, plantilla FROM usuarios WHERE activo = 1 ORDER BY plantilla DESC, nombre')]
     else:
         d['cuerpo'] = d['cuerpo'][:300]
     return d
@@ -4009,6 +4018,279 @@ def reservar_solicitud(id):
     respuesta = solicitud_json(conexion, fila, completa=True)
     conexion.close()
     return jsonify(respuesta)
+
+
+
+# ---------- Registrar el servei: calendari, diari d'activitat i carpeta «Serveis» ----------
+CARPETA_SERVEIS = 'Serveis'
+NOMBRE_SERVICIO = {'pelagia': 'Pelagia', 'tanque': 'Tancs de proves', 'instrumento': "Préstec d'instrument",
+                   'salinidad': 'Anàlisi de salinitat', 'fondeo': 'Fondeig', 'prototipado': 'Prototipatge',
+                   'idi': 'R+D+I', 'contacto': 'Consulta'}
+
+
+def crear_columnas_servicio():
+    conexion = conectar_bd()
+    columnas = {c['name'] for c in conexion.execute('PRAGMA table_info(solicitudes)')}
+    for columna, tipo in (('personas', "TEXT NOT NULL DEFAULT '[]'"), ('calendario_ids', "TEXT NOT NULL DEFAULT '[]'"),
+                          ('nota_id', 'INTEGER'), ('pagina_id', 'INTEGER')):
+        if columna not in columnas:
+            conexion.execute(f'ALTER TABLE solicitudes ADD COLUMN {columna} {tipo}')
+    conexion.commit()
+    conexion.close()
+
+
+crear_columnas_servicio()
+
+
+def esc_html(texto):
+    return (str(texto or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'))
+
+
+@app.route('/api/solicitudes/<int:id>/registrar', methods=['POST'])
+@requiere_login
+def registrar_servicio(id):
+    """Acceptar i deixar constància del servei: reserva del recurs, persones del SIO implicades al
+    calendari (compten per als avisos de falta de personal), nota al diari d'activitat i pàgina a la
+    carpeta «Serveis» de la documentació amb els documents (pla de campanya, document de préstec...)."""
+    datos = request.get_json(silent=True) or {}
+    conexion = conectar_bd()
+    fila = conexion.execute('SELECT * FROM solicitudes WHERE id = ?', (id,)).fetchone()
+    if not fila:
+        conexion.close()
+        return jsonify({"error": "No existe"}), 404
+    validos = {u['id']: u['nombre'] for u in conexion.execute('SELECT id, nombre FROM usuarios WHERE activo = 1')}
+    personas = []
+    for p in datos.get('personas') or []:
+        try:
+            p = int(p)
+        except (TypeError, ValueError):
+            continue
+        if p in validos and p not in personas:
+            personas.append(p)
+    try:
+        dias = [d for d in json_lib.loads(fila['dias'] or '[]') if fecha_valida(d)]
+    except ValueError:
+        dias = []
+    tramos = tramos_de_dias(dias) if dias else []
+    servicio = NOMBRE_SERVICIO.get(fila['tipo'], fila['tipo'])
+    quien = fila['nombre'] + (f" ({fila['institucion']})" if fila['institucion'] else '')
+    instrumento = ''
+    if fila['instrumento_id']:
+        i = conexion.execute('SELECT nombre, numero_serie FROM instrumentos WHERE id = ?', (fila['instrumento_id'],)).fetchone()
+        instrumento = (i['nombre'] + (f" ({i['numero_serie']})" if i['numero_serie'] else '')) if i else ''
+    titulo = f"{servicio}{' · ' + instrumento if instrumento else ''} · {quien}"
+    nombres = [validos[p] for p in personas]
+    hechos = {}
+
+    # 1. Reserva del recurs (si en té i encara no s'ha fet)
+    reservas = json_lib.loads(fila['reserva_ids'] or '[]')
+    recurso = RECURSO_DE_SOLICITUD.get(fila['tipo'])
+    if datos.get('reserva') and recurso and tramos and not reservas and (recurso != 'instrument' or fila['instrumento_id']):
+        for inicio, fin in tramos:
+            cursor = conexion.execute(
+                'INSERT INTO reservas (recurso, instrumento_id, inicio, fin, usuario_id, para, proposito, creado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (recurso, fila['instrumento_id'] if recurso == 'instrument' else None, inicio, fin,
+                 personas[0] if personas else session.get('usuario_id'), quien[:200], f"Sol·licitud web nº {id}", session.get('usuario_id')))
+            reservas.append(cursor.lastrowid)
+        hechos['reserva'] = len(tramos)
+
+    # 2. Persones implicades al calendari (tipus «servei»: compten com a ocupades)
+    cal_ids = json_lib.loads(fila['calendario_ids'] or '[]')
+    if datos.get('calendario') and personas and tramos and not cal_ids:
+        for p in personas:
+            for inicio, fin in tramos:
+                cursor = conexion.execute(
+                    'INSERT INTO calendario (usuario_id, tipo, inicio, fin, nota, creado_por) VALUES (?, ?, ?, ?, ?, ?)',
+                    (p, 'servei', inicio, fin, f"{servicio}{' · ' + instrumento if instrumento else ''}: {quien}"[:500], session.get('usuario_id')))
+                cal_ids.append(cursor.lastrowid)
+        hechos['calendario'] = len(cal_ids)
+
+    detalle = ('<ul>'
+               f"<li><p><strong>Servei:</strong> {esc_html(servicio)}{' — ' + esc_html(instrumento) if instrumento else ''}</p></li>"
+               f"<li><p><strong>Sol·licitant:</strong> {esc_html(quien)} · <a href=\"mailto:{esc_html(fila['email'])}\">{esc_html(fila['email'])}</a></p></li>"
+               + (f"<li><p><strong>Dies:</strong> {esc_html(', '.join('/'.join(reversed(d.split('-'))) for d in dias))}</p></li>" if dias else '')
+               + (f"<li><p><strong>Personal del SIO implicat:</strong> {esc_html(', '.join(nombres))}</p></li>" if nombres else '')
+               + f"<li><p><strong>Sol·licitud web:</strong> <a href=\"/intranet?solicitud={id}\">nº {id}</a></p></li></ul>")
+
+    # 3. Nota al diari d'activitat
+    nota_id = fila['nota_id']
+    if datos.get('diario') and not nota_id:
+        cursor = conexion.execute(
+            'INSERT INTO notas (fecha, titulo, texto, tipo, visibilidad, proyecto_id, horas, para, usuario_id, autor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (dias[0] if dias else date.today().isoformat(), f'Servei: {titulo}'[:200], detalle, 'servei', 'interna', None, None,
+             quien[:200], session.get('usuario_id'), nombre_sesion()))
+        nota_id = cursor.lastrowid
+        hechos['diario'] = nota_id
+
+    # 4. Pàgina a la carpeta «Serveis» amb els documents
+    pagina_id = fila['pagina_id']
+    if datos.get('servicios') and not pagina_id:
+        titulo_pag = f"{dias[0] if dias else fila['creado'][:10]} · {titulo}"[:200]
+        contenido = (detalle + '<h2>Sol·licitud</h2><p>' + esc_html(fila['cuerpo']).replace('\n', '<br>') + '</p>'
+                     + (f"<h2>Notes internes</h2><p>{esc_html(fila['notas']).replace(chr(10), '<br>')}</p>" if fila['notas'] else ''))
+        nombre = nombre_sesion()
+        cursor = conexion.execute(
+            'INSERT INTO paginas (titulo, categoria, contenido, creado_por, creado_por_id, actualizado_por) VALUES (?, ?, ?, ?, ?, ?)',
+            (titulo_pag, CARPETA_SERVEIS, contenido, nombre, session.get('usuario_id'), nombre))
+        pagina_id = cursor.lastrowid
+        conexion.execute('INSERT INTO paginas_versiones (pagina_id, titulo, categoria, contenido, editado_por) VALUES (?, ?, ?, ?, ?)',
+                         (pagina_id, titulo_pag, CARPETA_SERVEIS, contenido, nombre))
+        if fila['adjunto_archivo']:
+            origen = os.path.join(SOLICITUDES_DIR, fila['adjunto_archivo'])
+            if os.path.exists(origen):
+                extension = fila['adjunto_archivo'].rsplit('.', 1)[-1].lower()
+                destino = f'{uuid.uuid4().hex}.{extension}'
+                shutil.copyfile(origen, os.path.join(DOCS_DIR, destino))
+                conexion.execute(
+                    'INSERT INTO paginas_adjuntos (pagina_id, nombre, archivo, formato, tamano, subido_por, subido_por_id, texto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    (pagina_id, fila['adjunto_nombre'] or destino, destino, EXTENSIONES_DOC.get(extension, extension.upper()),
+                     os.path.getsize(origen), nombre, session.get('usuario_id'),
+                     texto_de_pdf(os.path.join(DOCS_DIR, destino)) if extension == 'pdf' else ''))
+        hechos['servicios'] = pagina_id
+
+    estado = 'acceptada' if fila['estado'] in ('nova', 'en_curs') and (hechos.get('reserva') or hechos.get('calendario')) else fila['estado']
+    conexion.execute(
+        "UPDATE solicitudes SET personas = ?, reserva_ids = ?, calendario_ids = ?, nota_id = ?, pagina_id = ?, estado = ?, "
+        "actualizado = datetime('now'), actualizado_por = ? WHERE id = ?",
+        (json_lib.dumps(personas), json_lib.dumps(reservas), json_lib.dumps(cal_ids), nota_id, pagina_id, estado, nombre_sesion(), id))
+    conexion.commit()
+    fila = conexion.execute('SELECT * FROM solicitudes WHERE id = ?', (id,)).fetchone()
+    respuesta = solicitud_json(conexion, fila, completa=True)
+    respuesta['hechos'] = hechos
+    conexion.close()
+    return jsonify(respuesta)
+
+
+# ---------------------------------------------------------------------------
+# PETICIÓ DE PRESSUPOST ANUAL (necessitats de compra)
+# Durant l'any, qualsevol del SIO apunta el que caldrà comprar (instruments, informàtica,
+# maquinària, fungible...) amb el preu aproximat i per què. Quan toca fer la petició anual de
+# pressupost, el cap ho té tot recollit per any, categoria i prioritat, i ho pot exportar.
+# ---------------------------------------------------------------------------
+# Només material inventariable (el fungible no va a la petició anual)
+CATEGORIAS_NECESIDAD = ('instrumentacio', 'informatica', 'maquinaria', 'vehicles', 'altres')
+TIPOS_NECESIDAD = ('inventariable', 'fungible')
+PRIORIDADES_NECESIDAD = ('alta', 'mitjana', 'baixa')
+ESTADOS_NECESIDAD = ('proposta', 'inclosa', 'aprovada', 'denegada', 'comprada')
+
+
+def crear_tablas_necesidades():
+    conexion = conectar_bd()
+    conexion.execute("""CREATE TABLE IF NOT EXISTS necesidades (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        anyo INTEGER NOT NULL,
+        concepto TEXT NOT NULL,
+        categoria TEXT NOT NULL DEFAULT 'altres',
+        tipo TEXT NOT NULL DEFAULT 'inventariable',
+        cantidad INTEGER NOT NULL DEFAULT 1,
+        precio REAL NOT NULL DEFAULT 0,
+        prioridad TEXT NOT NULL DEFAULT 'mitjana',
+        justificacion TEXT NOT NULL DEFAULT '',
+        enlace TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL DEFAULT 'proposta',
+        importe_aprobado REAL,
+        solicitante_id INTEGER REFERENCES usuarios(id),
+        creado_por_id INTEGER,
+        creado TEXT NOT NULL DEFAULT (datetime('now')),
+        actualizado TEXT NOT NULL DEFAULT (datetime('now')),
+        actualizado_por TEXT NOT NULL DEFAULT ''
+    )""")
+    conexion.commit()
+    conexion.close()
+
+
+crear_tablas_necesidades()
+
+
+def validar_necesidad(conexion, datos):
+    concepto = str(datos.get('concepto', '') or '').strip()
+    if not concepto:
+        return None, "Escribe qué hace falta"
+    if len(concepto) > 200:
+        return None, "Algún campo es demasiado largo"
+    try:
+        anyo = int(datos.get('anyo') or date.today().year + 1)
+        cantidad = int(datos.get('cantidad') or 1)
+        precio = round(float(str(datos.get('precio') or 0).replace(',', '.')), 2)
+        aprobado = datos.get('importe_aprobado')
+        aprobado = None if aprobado in (None, '') else round(float(str(aprobado).replace(',', '.')), 2)
+    except (TypeError, ValueError):
+        return None, "Importe no válido"
+    if not 2020 <= anyo <= 2100 or not 1 <= cantidad <= 9999 or not 0 <= precio <= 10_000_000 or (aprobado is not None and not 0 <= aprobado <= 100_000_000):
+        return None, "Importe no válido"
+    campos = {'categoria': CATEGORIAS_NECESIDAD, 'tipo': TIPOS_NECESIDAD, 'prioridad': PRIORIDADES_NECESIDAD, 'estado': ESTADOS_NECESIDAD}
+    valores = {}
+    for campo, opciones in campos.items():
+        v = datos.get(campo) or opciones[0 if campo != 'prioridad' else 1]
+        if v not in opciones:
+            return None, "Datos incorrectos"
+        valores[campo] = v
+    enlace = str(datos.get('enlace', '') or '').strip()[:500]
+    justificacion = str(datos.get('justificacion', '') or '').strip()[:3000]
+    solicitante = datos.get('solicitante_id') or session.get('usuario_id')
+    try:
+        solicitante = int(solicitante) if solicitante else None
+    except (TypeError, ValueError):
+        solicitante = None
+    if solicitante and not usuario_existe(conexion, solicitante):
+        return None, "La persona no existe"
+    return {'anyo': anyo, 'concepto': concepto, 'cantidad': cantidad, 'precio': precio, 'importe_aprobado': aprobado,
+            'enlace': enlace, 'justificacion': justificacion, 'solicitante_id': solicitante, **valores}, None
+
+
+def necesidad_json(fila):
+    d = dict(fila)
+    d['importe'] = round(d['cantidad'] * d['precio'], 2)
+    d['puede_borrar'] = bool(session.get('es_admin')) or d['creado_por_id'] == session.get('usuario_id')
+    return d
+
+
+@app.route('/api/necesidades', methods=['GET', 'POST'])
+@requiere_login
+def gestionar_necesidades():
+    conexion = conectar_bd()
+    if request.method == 'POST':
+        valores, error = validar_necesidad(conexion, request.get_json(silent=True) or {})
+        if error:
+            conexion.close()
+            return jsonify({"error": error}), 400
+        columnas = list(valores) + ['creado_por_id', 'actualizado_por']
+        conexion.execute(f"INSERT INTO necesidades ({', '.join(columnas)}) VALUES ({', '.join('?' * len(columnas))})",
+                         list(valores.values()) + [session.get('usuario_id'), nombre_sesion()])
+        conexion.commit()
+    filas = conexion.execute(
+        'SELECT n.*, u.nombre AS solicitante FROM necesidades n LEFT JOIN usuarios u ON u.id = n.solicitante_id '
+        "ORDER BY n.anyo DESC, CASE n.prioridad WHEN 'alta' THEN 0 WHEN 'mitjana' THEN 1 ELSE 2 END, n.categoria, n.id").fetchall()
+    usuarios = [dict(u) for u in conexion.execute('SELECT id, nombre FROM usuarios WHERE activo = 1 ORDER BY nombre')]
+    conexion.close()
+    return jsonify({'necesidades': [necesidad_json(f) for f in filas], 'usuarios': usuarios}), (201 if request.method == 'POST' else 200)
+
+
+@app.route('/api/necesidades/<int:id>', methods=['PUT', 'DELETE'])
+@requiere_login
+def modificar_necesidad(id):
+    conexion = conectar_bd()
+    fila = conexion.execute('SELECT * FROM necesidades WHERE id = ?', (id,)).fetchone()
+    if not fila:
+        conexion.close()
+        return jsonify({"error": "No existe"}), 404
+    if request.method == 'DELETE':
+        if not (session.get('es_admin') or fila['creado_por_id'] == session.get('usuario_id')):
+            conexion.close()
+            return jsonify({"error": "Solo puede borrarlo quien lo creó o un administrador"}), 403
+        conexion.execute('DELETE FROM necesidades WHERE id = ?', (id,))
+    else:
+        # Tothom pot editar (és una llista de l'equip); es guarda qui ho ha canviat
+        datos = {**dict(fila), **(request.get_json(silent=True) or {})}
+        valores, error = validar_necesidad(conexion, datos)
+        if error:
+            conexion.close()
+            return jsonify({"error": error}), 400
+        conexion.execute(f"UPDATE necesidades SET {', '.join(c + ' = ?' for c in valores)}, actualizado = datetime('now'), "
+                         'actualizado_por = ? WHERE id = ?', list(valores.values()) + [nombre_sesion(), id])
+    conexion.commit()
+    conexion.close()
+    return gestionar_necesidades()
 
 
 if __name__ == '__main__':

@@ -7,6 +7,7 @@ import { QuillEditor } from '@vueup/vue-quill'
 import 'quill/dist/quill.snow.css' // estils de Quill 2 (els de vue-quill són de Quill 1 i no pinten bé llistes ni codi)
 import PaginasDocs from './PaginasDocs.vue'
 import Compras from './Compras.vue'
+import NecesidadesPresupuesto from './NecesidadesPresupuesto.vue'
 import ActasReunion from './ActasReunion.vue'
 import SolicitudesWeb from './SolicitudesWeb.vue'
 import GestionEquipo from './GestionEquipo.vue'
@@ -234,6 +235,8 @@ const seccionMenu = computed(() => SECCION_DEL_MENU[seccionActiva.value] || secc
 const opcionActual = computed(() => gruposMenu.value.flatMap(g => g.items).find(i => i.id === seccionMenu.value))
 // En tornar a prémer «Documentació» es torna a l'inici de la documentació
 const docsKey = ref(0)
+// Compres: dues pestanyes (les compres d'ara i la petició de pressupost anual)
+const pestanyaCompres = ref('compres')
 // Sol·licituds noves de la web: avís en entrar i comptador al menú
 const solicitudesNuevas = ref(0)
 const avisoSolicitudesCerrado = ref(false)
@@ -489,7 +492,14 @@ const eliminarProyecto = async (id) => {
         <GestionUsuarios v-else-if="seccionActiva === 'usuarios' && sesion.es_admin" @sesion-caducada="sesionCaducada" />
         <!-- Documentació: tot són pàgines (amb els fitxers adjunts) -->
         <PaginasDocs v-else-if="seccionActiva === 'documentacion'" :key="docsKey" :inicial="destinoInicial" @sesion-caducada="sesionCaducada" />
-        <Compras v-else-if="seccionActiva === 'compras'" :sesion="sesion" @sesion-caducada="sesionCaducada" />
+        <template v-else-if="seccionActiva === 'compras'">
+          <div class="pestanyes-compres" role="tablist">
+            <button type="button" role="tab" :aria-selected="pestanyaCompres === 'compres'" :class="{ on: pestanyaCompres === 'compres' }" @click="pestanyaCompres = 'compres'">🛒 {{ $t('intranet.necesidades.tabCompras') }}</button>
+            <button type="button" role="tab" :aria-selected="pestanyaCompres === 'pressupost'" :class="{ on: pestanyaCompres === 'pressupost' }" @click="pestanyaCompres = 'pressupost'">📋 {{ $t('intranet.necesidades.tabPresupuesto') }}</button>
+          </div>
+          <NecesidadesPresupuesto v-if="pestanyaCompres === 'pressupost'" :sesion="sesion" @sesion-caducada="sesionCaducada" />
+          <Compras v-else :sesion="sesion" @sesion-caducada="sesionCaducada" />
+        </template>
         <ActasReunion v-else-if="seccionActiva === 'actas'" :sesion="sesion" :acta-inicial="destinoInicial.acta || null" @sesion-caducada="sesionCaducada" />
         <GestionEquipo v-else-if="seccionActiva === 'equipo'" :sesion="sesion" @sesion-caducada="sesionCaducada" />
         <div v-else-if="seccionActiva === 'instrumentacion'" class="admin-panel">
@@ -773,4 +783,7 @@ const eliminarProyecto = async (id) => {
 .aviso-solicitudes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff4e5; border: 1px solid #f0c37a; border-left: 5px solid #c62828; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; color: #7a2b00; }
 .aviso-solicitudes .btn-aviso { background: #c62828; color: white; border: none; border-radius: 5px; padding: 6px 14px; font-weight: bold; cursor: pointer; }
 .aviso-solicitudes .cerrar-aviso { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 1rem; color: #7a4300; }
+.pestanyes-compres { display: flex; gap: 4px; margin-bottom: -4px; flex-wrap: wrap; }
+.pestanyes-compres button { border: none; background: #dfe6ee; color: #012169; padding: 10px 18px; border-radius: 8px 8px 0 0; font: inherit; font-weight: bold; cursor: pointer; }
+.pestanyes-compres button.on { background: #012169; color: white; }
 </style>
