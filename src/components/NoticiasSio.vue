@@ -13,6 +13,13 @@ const { locale } = useI18n()
 // (su descripción: noticias.lista[i].videoLocal).
 const noticias = [
   {
+    fecha: '2026-12-01', imagen: '/fotos/noticias/bluelab-silver2.webp', ampliada: '/fotos/noticias/bluelab-silver2.webp',
+    galeria: ['/fotos/noticias/bluelab-blueboat.webp', '/fotos/noticias/bluelab-seabots.webp', '/fotos/noticias/bluelab-dataxplorer.webp',
+      '/fotos/noticias/bluelab-lander.webp'],
+    videoLocal: '/fotos/noticias/blueboat-noticia.mp4',
+    enlace: '/bluelab'
+  },
+  {
     fecha: '2026-11-12', imagen: '/fotos/noticias/sacoso-cami-portada.webp', ampliada: '/fotos/noticias/sacoso-cami.webp',
     galeria: ['/fotos/noticias/sacoso-palets.webp', '/fotos/noticias/sacoso-equip.webp',
       '/fotos/noticias/sacoso-hesperides.webp', '/fotos/noticias/sacoso-fondejos.webp', '/fotos/noticias/sacoso-roseta.webp',
