@@ -38,6 +38,7 @@ export default {
   inicio: {
     titulo: 'Servicio de Ingeniería Oceanográfica (SIO) · ICM-CSIC',
     boia: {
+      girar: "Toca para girar la boya",
       vent: "Viento",
       aigua: "Temperatura del agua",
       aire: "Temperatura del aire",

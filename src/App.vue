@@ -226,7 +226,7 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
 .nav-item::after { content: ''; position: absolute; width: 0; height: 3px; bottom: -2px; left: 0; background-color: var(--icm-blue); transition: width 0.3s ease; }
 .nav-item:hover::after { width: 100%; }
 /* BLUE Lab: només el logo (blanc, sense fons), més petit que el del SIO */
-.nav-bluelab { display: flex; align-items: center; line-height: 0; }
+.nav-bluelab { display: flex; align-items: center; line-height: 0; margin-bottom: 5px; } /* com el padding-bottom dels textos del menú: queda centrat amb ells */
 .nav-bluelab img { height: 36px; width: auto; filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.6)); transition: transform 0.3s; }
 .nav-bluelab:hover img { transform: scale(1.08); }
 

@@ -14,6 +14,13 @@ const URL_COMPLETA = BASE + '#SECTION=observations&TIMESCALE=1h&PANEL=compact' /
 
 // Surt sempre en obrir o refrescar la portada; la ✕ la tanca fins que es torna a carregar
 const visible = ref(true)
+// Al mòbil no és una finestra flotant (taparia massa): és una franja integrada sota el carrusel, amb el mateix
+// contingut. Per no atrapar el desplaçament de la pàgina, la boia es pot girar després de tocar-la un cop.
+const consulta = window.matchMedia('(max-width: 768px)')
+const esMobil = ref(consulta.matches)
+const canviMida = (e) => { esMobil.value = e.matches }
+consulta.addEventListener?.('change', canviMida)
+const activa = ref(false)
 const gran = ref(false)
 const tancar = () => { visible.value = false }
 
@@ -81,13 +88,21 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', alRedimensionar)
   window.removeEventListener('blur', alPerdreFocus)
   clearInterval(intervalDades)
+  consulta.removeEventListener?.('change', canviMida)
 })
 </script>
 
 <template>
-  <aside v-if="visible && !gran" ref="finestra" class="finestra-boia" :class="{ arrossegant }" :aria-label="$t('inicio.boia.titulo')"
-    :style="pos ? { left: pos.left + 'px', top: pos.top + 'px', right: 'auto', bottom: 'auto' } : null">
-    <div class="barra mou" :title="$t('inicio.boia.moure')" @pointerdown="comencar" @pointermove="moure" @pointerup="acabar" @pointercancel="acabar">
+  <component :is="esMobil ? 'section' : 'aside'" v-if="esMobil || (visible && !gran)" ref="finestra" :class="[esMobil ? 'franja-boia' : 'finestra-boia', { arrossegant, activa }]"
+    :aria-label="$t('inicio.boia.titulo')" :style="!esMobil && pos ? { left: pos.left + 'px', top: pos.top + 'px', right: 'auto', bottom: 'auto' } : null">
+    <div v-if="esMobil" class="barra">
+      <span class="punt" aria-hidden="true"></span>
+      <span class="nom">{{ $t('inicio.boia.titulo') }}</span>
+      <button type="button" class="boto" :aria-label="$t('inicio.boia.veureGran')" :title="$t('inicio.boia.veureGran')" @click="gran = true">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg>
+      </button>
+    </div>
+    <div v-else class="barra mou" :title="$t('inicio.boia.moure')" @pointerdown="comencar" @pointermove="moure" @pointerup="acabar" @pointercancel="acabar">
       <!-- Agafador: es pot arrossegar -->
       <svg class="agafador" viewBox="0 0 10 16" width="9" height="14" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.6" /><circle cx="8" cy="2" r="1.6" /><circle cx="2" cy="8" r="1.6" /><circle cx="8" cy="8" r="1.6" /><circle cx="2" cy="14" r="1.6" /><circle cx="8" cy="14" r="1.6" /></svg>
       <span class="punt" aria-hidden="true"></span>
@@ -102,6 +117,8 @@ onBeforeUnmount(() => {
     <!-- El tauler és més gran que el forat: en veiem el centre (la boia i Barcelona), sense els botons de les vores -->
     <div class="vista">
       <iframe ref="marcoVista" :src="URL_VISTA" :title="$t('inicio.boia.titulo')"></iframe>
+      <!-- Al mòbil, una capa transparent deixa desplaçar la pàgina; en tocar-la, la boia ja es pot girar -->
+      <button v-if="esMobil && !activa" type="button" class="activar" :aria-label="$t('inicio.boia.girar')" @click="activa = true; pista = false"></button>
       <!-- Dibuix: mà amb una fletxa que gira = la boia es pot girar -->
       <span v-if="pista" class="pista-girar" aria-hidden="true">
         <svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -127,7 +144,7 @@ onBeforeUnmount(() => {
         <dd>{{ fmt(dades.aire, 'ºC') }}</dd>
       </div>
     </dl>
-  </aside>
+  </component>
 
   <!-- EN GRAN: el tauler sencer, amb les dades, sense sortir de la web -->
   <Teleport to="body">
@@ -181,6 +198,16 @@ onBeforeUnmount(() => {
 .fletxa { color: #0086c0; }
 .directe { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 10px; background: #cfe3f6; color: #012169; font-size: 0.66rem; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; pointer-events: none; }
 
+/* MÒBIL: franja integrada sota el carrusel, de punta a punta */
+.franja-boia { border-top: 1px solid rgba(160, 196, 236, 0.6); border-bottom: 1px solid rgba(1, 33, 105, 0.18); background: #cfe3f6; }
+.franja-boia .vista { height: 270px; }
+/* El tauler, retallat pels costats (sense la targeta ni els botons) i amb la boia al centre */
+.franja-boia .vista iframe { width: calc(200% + 540px); height: 1160px; transform: translate(-50%, -50%) scale(0.5); }
+.franja-boia:not(.activa) .vista iframe { pointer-events: none; }
+.activar { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: none; padding: 0; background: transparent; cursor: pointer; }
+.franja-boia .dades { padding: 8px 6px; }
+.franja-boia .dades dd { font-size: 0.86rem; }
+
 /* EN GRAN */
 .boia-gran { position: fixed; inset: 0; z-index: 10000; background: rgba(1, 20, 60, 0.75); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .boia-gran .marc { width: min(1300px, 100%); height: min(860px, 100%); display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #012169; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
@@ -191,12 +218,12 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .finestra-boia { right: 10px; bottom: 10px; width: min(230px, 60vw); }
-  .vista { height: min(300px, 45vh); height: min(300px, 45svh); }
-  .vista iframe { transform: translate(-50%, -50%) scale(0.36); }
-  .dades { padding: 6px 2px; }
-  .dades div { gap: 2px; }
-  .dades dt svg { width: 12px; height: 12px; }
-  .dades dd { font-size: 0.7rem; gap: 1px; }
+  .finestra-boia .vista { height: min(300px, 45vh); height: min(300px, 45svh); }
+  .finestra-boia .vista iframe { transform: translate(-50%, -50%) scale(0.36); }
+  .finestra-boia .dades { padding: 6px 2px; }
+  .finestra-boia .dades div { gap: 2px; }
+  .finestra-boia .dades dt svg { width: 12px; height: 12px; }
+  .finestra-boia .dades dd { font-size: 0.7rem; gap: 1px; }
   .boia-gran { padding: 0; }
   .boia-gran .marc { width: 100%; height: 100%; border-radius: 0; }
   .pestanya { display: none; }
