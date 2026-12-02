@@ -15,6 +15,7 @@ export default {
   },
 
   rutas: {
+    boia: 'Somorrostro buoy',
     cerca: 'Search',
     servicios: 'Services',
     instrumentacion: 'Instrumentation',
@@ -38,11 +39,10 @@ export default {
   inicio: {
     titulo: 'Oceanographic Engineering Service (SIO) · ICM-CSIC',
     boia: {
-      girar: "Tap to rotate the buoy",
+      girar: "Click or tap to rotate the buoy",
       vent: "Wind",
       aigua: "Sea temperature",
       aire: "Air temperature",
-      moure: "Drag to move the window",
       directe: "Live",
       titulo: "Somorrostro buoy",
       veureGran: "View full size",

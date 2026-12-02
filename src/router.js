@@ -23,6 +23,8 @@ const routes = [
   { path: '/noticias', name: 'noticias', component: () => import('./components/NoticiasSio.vue'), meta: { titulo: 'rutas.noticias' } },
   { path: '/memoria', name: 'memoria', component: () => import('./components/MemoriaAnual.vue'), meta: { titulo: 'rutas.memoria' } },
   { path: '/cerca', name: 'cerca', component: () => import('./components/CercaWeb.vue'), meta: { titulo: 'rutas.cerca', cabeceraSolida: true } },
+  // Adreça curta per compartir la boia: sio.icm.csic.es/boiasomorrostro (i /boia)
+  { path: '/boiasomorrostro', alias: '/boia', name: 'boia', component: () => import('./components/BoiaPagina.vue'), meta: { titulo: 'rutas.boia', cabeceraSolida: true } },
   { path: '/contacto', name: 'contacto', component: () => import('./components/Contacto.vue'), meta: { titulo: 'rutas.contacto', cabeceraSolida: true } },
   { path: '/intranet', name: 'intranet', component: () => import('./components/IntranetPanel.vue'), meta: { titulo: 'rutas.intranet', sinCabecera: true } },
   { path: '/:ruta(.*)*', name: 'no-encontrado', component: () => import('./components/NoEncontrado.vue'), meta: { titulo: 'rutas.noEncontrado', cabeceraSolida: true } }

@@ -15,6 +15,7 @@ export default {
   },
 
   rutas: {
+    boia: 'Boya del Somorrostro',
     cerca: 'Búsqueda',
     servicios: 'Servicios',
     instrumentacion: 'Instrumentación',
@@ -38,11 +39,10 @@ export default {
   inicio: {
     titulo: 'Servicio de Ingeniería Oceanográfica (SIO) · ICM-CSIC',
     boia: {
-      girar: "Toca para girar la boya",
+      girar: "Pulsa o toca para girar la boya",
       vent: "Viento",
       aigua: "Temperatura del agua",
       aire: "Temperatura del aire",
-      moure: "Arrastra para mover la ventana",
       directe: "En directo",
       titulo: "Boya del Somorrostro",
       veureGran: "Verla en grande",
