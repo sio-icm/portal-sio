@@ -1135,6 +1135,8 @@ export default {
     eligeInstrumento: { ca: "Tria l'instrument", es: 'Elige el instrumento', en: 'Choose the instrument' },
     quien: { ca: 'Qui', es: 'Quién', en: 'Who' },
     responsable: { ca: 'Responsable del SIO', es: 'Responsable del SIO', en: 'SIO contact' },
+    afegirPersona: { ca: 'Afegir una altra persona', es: 'Añadir otra persona', en: 'Add another person' },
+    treurePersona: { ca: 'Treure {nom}', es: 'Quitar a {nom}', en: 'Remove {nom}' },
     sinResponsable: { ca: '— Sense responsable —', es: '— Sin responsable —', en: '— No SIO contact —' },
     eligePersona: { ca: 'Tria la persona', es: 'Elige la persona', en: 'Choose the person' },
     alguienFuera: { ca: 'Algú de fora (escriu-lo)', es: 'Alguien de fuera (escríbelo)', en: 'Someone external (type it in)' },

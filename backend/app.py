@@ -1476,21 +1476,54 @@ def validar_entrada(conexion, datos):
     return (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin), None
 
 
+def entradas_altres_persones(conexion, datos, ja):
+    """La mateixa entrada per a les altres persones triades («altres_usuarios»): una entrada per persona,
+    perquè cadascuna compti al calendari (presents, falta de personal...). Retorna (llista de valors, error)."""
+    altres = datos.get('altres_usuarios') or []
+    if not isinstance(altres, list) or len(altres) > 50:
+        return None, "Persona no válida"
+    resultat, vistos = [], set(ja)
+    for u in altres:
+        if u in ('', None):
+            continue
+        valores, error = validar_entrada(conexion, {**datos, 'usuario_id': u})
+        if error:
+            return None, error
+        if valores[0] in vistos:
+            continue
+        vistos.add(valores[0])
+        # Si ja té aquesta mateixa entrada (mateix tipus, dies i hora), no la dupliquem
+        if conexion.execute('SELECT 1 FROM calendario WHERE usuario_id = ? AND tipo = ? AND inicio = ? AND fin = ?'
+                            " AND COALESCE(hora_inicio, '') = COALESCE(?, '')",
+                            (valores[0], valores[1], valores[2], valores[3], valores[6])).fetchone():
+            continue
+        resultat.append(valores)
+    return resultat, None
+
+
+def insertar_entrada(conexion, valores):
+    return conexion.execute(
+        'INSERT INTO calendario (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin, creado_por)'
+        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        valores + (session.get('usuario_id'),)).lastrowid
+
+
 @app.route('/api/calendario/entradas', methods=['POST'])
 @requiere_login
 def crear_entrada_calendario():
     conexion = conectar_bd()
-    valores, error = validar_entrada(conexion, request.get_json(silent=True) or {})
+    datos = request.get_json(silent=True) or {}
+    valores, error = validar_entrada(conexion, datos)
+    altres = []
+    if not error:
+        altres, error = entradas_altres_persones(conexion, datos, {valores[0]})
     if error:
         conexion.close()
         return jsonify({"error": error}), 400
-    cursor = conexion.execute(
-        'INSERT INTO calendario (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin, creado_por)'
-        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        valores + (session.get('usuario_id'),))
+    ids = [insertar_entrada(conexion, v) for v in [valores] + altres]
     conexion.commit()
     conexion.close()
-    return jsonify({"id": cursor.lastrowid}), 201
+    return jsonify({"id": ids[0], "ids": ids}), 201
 
 
 @app.route('/api/calendario/entradas/<int:id>', methods=['PUT', 'DELETE'])
@@ -1513,12 +1546,18 @@ def modificar_entrada_calendario(id):
         datos.setdefault('hora_inicio', fila['hora_inicio'])
         datos.setdefault('hora_fin', fila['hora_fin'])
         valores, error = validar_entrada(conexion, datos)
+        altres = []
+        if not error:
+            # En editar també es pot afegir gent: rep una còpia de l'entrada
+            altres, error = entradas_altres_persones(conexion, datos, {valores[0]})
         if error:
             conexion.close()
             return jsonify({"error": error}), 400
         conexion.execute('UPDATE calendario SET usuario_id = ?, tipo = ?, inicio = ?, fin = ?, nota = ?, proyecto_id = ?,'
                          ' hora_inicio = ?, hora_fin = ? WHERE id = ?',
                          valores + (id,))
+        for v in altres:
+            insertar_entrada(conexion, v)
     conexion.commit()
     conexion.close()
     return ('', 204) if request.method == 'DELETE' else jsonify({"id": id})

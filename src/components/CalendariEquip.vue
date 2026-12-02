@@ -181,7 +181,7 @@ const guardando = ref(false)
 
 const nuevaEntrada = () => {
   errorFormulario.value = ''
-  formulario.value = { clase: 'entrada', id: null, tipo: 'teletreball', usuario_id: props.sesion.usuario_id ?? '', inicio: diaSeleccionado.value, fin: diaSeleccionado.value, hora_inicio: '', hora_fin: '', nota: '', proyecto_id: '' }
+  formulario.value = { clase: 'entrada', id: null, tipo: 'teletreball', usuario_id: props.sesion.usuario_id ?? '', altres_usuarios: [], inicio: diaSeleccionado.value, fin: diaSeleccionado.value, hora_inicio: '', hora_fin: '', nota: '', proyecto_id: '' }
 }
 const nuevaReserva = () => {
   errorFormulario.value = ''
@@ -190,7 +190,7 @@ const nuevaReserva = () => {
 const editar = (clase, x) => {
   errorFormulario.value = ''
   formulario.value = clase === 'entrada'
-    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '' }
+    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '' }
     : { clase, id: x.id, recurso: x.recurso, instrumento_id: x.instrumento_id ?? '', usuario_id: x.usuario_id ?? '', para: quienReserva(x), inicio: x.inicio, fin: x.fin, proposito: x.proposito }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -204,6 +204,19 @@ const personasElegibles = computed(() => formulario.value?.clase === 'reserva'
 // Qui fa la reserva: per defecte, qui l'apunta
 const miNombre = computed(() => datos.value?.equipo.find(u => u.id === props.sesion.usuario_id)?.nombre || props.sesion.nombre || '')
 const quienReserva = (x) => x.para || x.persona || x.creador || ''
+// Més persones a la mateixa entrada (p. ex. dues persones a una reunió): cadascuna rep la seva entrada
+const nomPersona = (id) => datos.value?.equipo.find(u => u.id === id)?.nombre || ''
+const personesPerAfegir = computed(() => {
+  const f = formulario.value
+  if (!f || f.clase !== 'entrada') return []
+  return datos.value.equipo.filter(u => u.id !== f.usuario_id && !f.altres_usuarios.includes(u.id))
+})
+const afegirPersona = (e) => {
+  const id = Number(e.target.value)
+  if (id && !formulario.value.altres_usuarios.includes(id)) formulario.value.altres_usuarios.push(id)
+  e.target.value = ''
+}
+const treurePersona = (id) => { formulario.value.altres_usuarios = formulario.value.altres_usuarios.filter(x => x !== id) }
 const permiteEquipo = computed(() => formulario.value?.clase === 'reserva' || ['reunio', 'altres'].includes(formulario.value?.tipo))
 
 const guardar = async () => {
@@ -213,6 +226,8 @@ const guardar = async () => {
   errorFormulario.value = ''
   const base = f.clase === 'entrada' ? '/api/calendario/entradas' : '/api/calendario/reservas'
   const cuerpo = { ...f, usuario_id: f.usuario_id === '' ? null : f.usuario_id }
+  // «Tot l'equip» ja inclou tothom: no cal afegir ningú més
+  if (f.clase === 'entrada' && f.usuario_id === '') cuerpo.altres_usuarios = []
   try {
     const r = await api(f.id ? `${base}/${f.id}` : base, json(f.id ? 'PUT' : 'POST', cuerpo))
     if (!r.ok) {
@@ -361,6 +376,16 @@ const treureFestiu = async (f) => {
             <option v-if="formulario.clase === 'entrada' && permiteEquipo" value="">{{ $t('intranet.comun.todoEquipo') }}</option>
             <option v-if="formulario.clase === 'reserva'" value="">{{ $t('intranet.calendario.sinResponsable') }}</option>
           </select>
+          <!-- Afegir més persones a la mateixa entrada -->
+          <span v-if="formulario.clase === 'entrada' && formulario.usuario_id !== ''" class="altres-persones">
+            <span v-for="id in formulario.altres_usuarios" :key="id" class="chip-persona">{{ nomPersona(id) }}
+              <button type="button" :aria-label="$t('intranet.calendario.treurePersona', { nom: nomPersona(id) })" @click="treurePersona(id)">✕</button>
+            </span>
+            <select v-if="personesPerAfegir.length" class="afegir-persona" @change="afegirPersona">
+              <option value="">＋ {{ $t('intranet.calendario.afegirPersona') }}</option>
+              <option v-for="u in personesPerAfegir" :key="u.id" :value="u.id">{{ u.nombre }}</option>
+            </select>
+          </span>
         </label>
         <label>{{ $t('intranet.calendario.desde') }} <input type="date" v-model="formulario.inicio" required></label>
         <label>{{ $t('intranet.calendario.hastaFecha') }} <input type="date" v-model="formulario.fin" :min="formulario.inicio" required></label>
@@ -465,6 +490,11 @@ h3 { margin: 0 0 10px; color: #012169; }
 .ok { color: #198754; font-weight: bold; }
 .error { color: #b02a37; font-weight: bold; }
 .caja { background: #f4f7f9; border-radius: 8px; padding: 15px 20px; margin: 12px 0; }
+.altres-persones { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
+.chip-persona { display: inline-flex; align-items: center; gap: 4px; background: #e8f1fb; color: #012169; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 0.82rem; font-weight: bold; }
+.chip-persona button { border: none; background: none; color: #5d6b82; cursor: pointer; font-size: 0.75rem; padding: 2px 5px; border-radius: 50%; }
+.chip-persona button:hover { background: #cfe0f3; color: #012169; }
+.afegir-persona { font-size: 0.82rem; padding: 3px 6px; color: #0086c0; border: 1px dashed #9fc3e3; background: #f7fbff; }
 .fila { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: bold; color: #444; }
 .ancho { flex: 1; min-width: 200px; }
