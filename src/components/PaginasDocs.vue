@@ -105,16 +105,51 @@ const categorias = computed(() => [...new Set(paginas.value.map(p => p.categoria
 // Navegació com un gestor de fitxers: carpetes (categories) i, a dins, les pàgines
 const carpeta = ref(null) // null = inici de la documentació
 const SIN_CATEGORIA = () => t('intranet.paginas.sinCategoria')
-const carpetas = computed(() => {
-  const n = {}
-  for (const p of paginas.value) { const g = p.categoria || SIN_CATEGORIA(); n[g] = (n[g] || 0) + 1 }
-  return Object.entries(n).sort(([a], [b]) => a.localeCompare(b))
+// Les carpetes poden tenir subcarpetes: la categoria és una ruta, «Serveis / Pelagia»
+const SEP = ' / '
+const partes = (c) => String(c || '').split('/').map(s => s.trim()).filter(Boolean)
+const normCarpeta = (c) => partes(c).join(SEP)
+const carpetaDe = (p) => normCarpeta(p.categoria) || SIN_CATEGORIA()
+// Totes les carpetes: les de les pàgines (i les seves mares) i les creades encara buides
+const todasCarpetas = computed(() => {
+  const s = new Set()
+  const afegir = (c) => { const p = partes(c); for (let i = 1; i <= p.length; i++) s.add(p.slice(0, i).join(SEP)) }
+  for (const p of paginas.value) afegir(carpetaDe(p))
+  for (const n of Object.keys(introducciones.value)) afegir(n)
+  return [...s].sort((a, b) => a.localeCompare(b))
 })
+const dentroDe = (c, base) => c === base || c.startsWith(base + SEP)
+// Subcarpetes de la carpeta oberta (o les de l'inici), amb quants documents tenen a dins
+const carpetas = computed(() => {
+  const nivel = partes(carpeta.value).length
+  return todasCarpetas.value
+    .filter(c => partes(c).length === nivel + 1 && (!carpeta.value || c.startsWith(carpeta.value + SEP)))
+    .map(c => [c, paginas.value.filter(p => dentroDe(carpetaDe(p), c)).length])
+})
+const nombreCarpeta = (c) => partes(c).at(-1)
+const migas = computed(() => partes(carpeta.value).map((n, i, arr) => ({ nombre: n, ruta: arr.slice(0, i + 1).join(SEP) })))
+const nuevaCarpeta = async () => {
+  const nom = (prompt(t('intranet.paginas.nombreCarpeta')) || '').replace(/\//g, '-').trim()
+  if (!nom) return
+  const ruta = carpeta.value ? carpeta.value + SEP + nom : nom
+  const r = await api('/api/paginas/carpetas', json('PUT', { nombre: ruta, introduccion: introducciones.value[ruta]?.introduccion || '' }))
+  if (!r.ok) return fallo(r)
+  await cargarCarpetas()
+  carpeta.value = ruta
+}
+const carpetaVacia = computed(() => carpeta.value && !carpetas.value.length && !paginas.value.some(p => dentroDe(carpetaDe(p), carpeta.value)))
+const borrarCarpeta = async () => {
+  if (!confirm(t('intranet.paginas.confirmarBorrarCarpeta', { carpeta: nombreCarpeta(carpeta.value) }))) return
+  const r = await api('/api/paginas/carpetas', json('DELETE', { nombre: carpeta.value }))
+  if (!r.ok) return fallo(r)
+  await cargarCarpetas()
+  carpeta.value = partes(carpeta.value).slice(0, -1).join(SEP) || null
+}
 const buscando = computed(() => buscador.value.trim().length > 0)
 // Pàgines que es mostren: les de la carpeta oberta o, si es cerca, totes les que coincideixen
 const visibles = computed(() => {
   if (buscando.value) return agrupadas.value.flatMap(([, l]) => l)
-  return paginas.value.filter(p => (p.categoria || SIN_CATEGORIA()) === carpeta.value)
+  return paginas.value.filter(p => carpetaDe(p) === carpeta.value)
     .sort((a, b) => a.titulo.localeCompare(b.titulo))
 })
 // Tipus de la fitxa: el del primer adjunt o «WEB» si només és text escrit aquí
@@ -269,17 +304,26 @@ const restaurar = async () => {
       <nav class="ruta" :aria-label="$t('intranet.paginas.ruta')">
         <button type="button" :class="{ actual: !carpeta && !buscando }" @click="carpeta = null; buscador = ''">📚 {{ $t('intranet.paginas.inicio') }}</button>
         <template v-if="buscando"><span aria-hidden="true">›</span><span class="actual">🔍 {{ $t('intranet.paginas.resultados', { n: visibles.length }) }}</span></template>
-        <template v-else-if="carpeta"><span aria-hidden="true">›</span><span class="actual">📂 {{ carpeta }}</span></template>
+        <template v-else-if="carpeta">
+          <template v-for="(m, i) in migas" :key="m.ruta"><span aria-hidden="true">›</span>
+            <span v-if="i === migas.length - 1" class="actual">📂 {{ m.nombre }}</span>
+            <button v-else type="button" @click="carpeta = m.ruta">📂 {{ m.nombre }}</button>
+          </template>
+        </template>
+        <span class="acc-carpeta">
+          <button v-if="!buscando" type="button" class="btn-mini" @click="nuevaCarpeta">📁＋ {{ $t('intranet.paginas.nuevaCarpeta') }}</button>
+          <button v-if="carpetaVacia" type="button" class="btn-mini peligro" @click="borrarCarpeta">🗑️ {{ $t('intranet.paginas.borrarCarpeta') }}</button>
+        </span>
       </nav>
 
       <p v-if="!paginas.length" class="vacio">{{ $t('intranet.paginas.ninguna') }}</p>
 
       <!-- Inici: carpetes -->
       <ul v-else-if="!carpeta && !buscando" class="graella carpetas">
-        <li v-for="[nombre, n] in carpetas" :key="nombre">
-          <button type="button" class="carpeta" @click="carpeta = nombre">
+        <li v-for="[ruta, n] in carpetas" :key="ruta">
+          <button type="button" class="carpeta" @click="carpeta = ruta">
             <span class="icono-carpeta" aria-hidden="true"></span>
-            <span class="nombre">{{ nombre }}</span>
+            <span class="nombre">{{ nombreCarpeta(ruta) }}</span>
             <span class="detalle">{{ $t('intranet.paginas.elementos', { n }) }}</span>
           </button>
         </li>
@@ -302,7 +346,16 @@ const restaurar = async () => {
             </div>
           </template>
         </section>
-        <p v-if="!visibles.length && !enPdf.length" class="vacio">{{ $t('intranet.paginas.sinResultados') }}</p>
+        <ul v-if="carpeta && !buscando && carpetas.length" class="graella carpetas">
+          <li v-for="[ruta, n] in carpetas" :key="ruta">
+            <button type="button" class="carpeta" @click="carpeta = ruta">
+              <span class="icono-carpeta" aria-hidden="true"></span>
+              <span class="nombre">{{ nombreCarpeta(ruta) }}</span>
+              <span class="detalle">{{ $t('intranet.paginas.elementos', { n }) }}</span>
+            </button>
+          </li>
+        </ul>
+        <p v-if="!visibles.length && !enPdf.length && !(carpeta && carpetas.length)" class="vacio">{{ buscando ? $t('intranet.paginas.sinResultados') : $t('intranet.paginas.carpetaVacia') }}</p>
         <ul class="graella fichas">
           <li v-for="p in visibles" :key="p.id">
             <button type="button" class="ficha" @click="abrir(p.id)" :title="p.titulo">
@@ -408,9 +461,9 @@ const restaurar = async () => {
             <input v-model="borrador.titulo" maxlength="200" required :placeholder="$t('intranet.paginas.tituloPh')">
           </label>
           <label>{{ $t('intranet.paginas.categoria') }}
-            <input v-model="borrador.categoria" maxlength="100" list="categorias-paginas" :placeholder="$t('intranet.paginas.categoriaPh')">
+            <input v-model="borrador.categoria" maxlength="200" list="categorias-paginas" :placeholder="$t('intranet.paginas.categoriaPh')">
           </label>
-          <datalist id="categorias-paginas"><option v-for="c in categorias" :key="c" :value="c"></option></datalist>
+          <datalist id="categorias-paginas"><option v-for="c in todasCarpetas" :key="c" :value="c"></option></datalist>
         </div>
         <div class="editor">
           <EditorRico v-model="borrador.contenido" :placeholder="$t('intranet.editor.placeholder')" />
@@ -437,6 +490,7 @@ const restaurar = async () => {
 .btn-secundario { background: #f4f7f9; border: 1px solid #ccd5df; padding: 9px 18px; border-radius: 6px; cursor: pointer; font: inherit; }
 .btn-peligro { background: white; color: #b02a37; border: 1px solid #e3b5ba; padding: 9px 16px; border-radius: 6px; cursor: pointer; font: inherit; }
 /* Introducció de la carpeta i enllaç directe a l'adjunt */
+.acc-carpeta { margin-left: auto; display: flex; gap: 6px; }
 .intro-carpeta { background: #f4f9fb; border-left: 4px solid #17a2b8; border-radius: 6px; padding: 12px 16px; margin: 0 0 16px; }
 .intro-texto { border-top: none; padding-top: 0; margin-bottom: 8px; }
 .botones-intro { display: flex; gap: 8px; margin-top: 8px; }

@@ -2739,7 +2739,9 @@ def validar_pagina(datos):
     contenido = str(datos.get('contenido', '') or '')
     if not titulo:
         return None, "Pon un título a la página"
-    if len(titulo) > 200 or len(categoria) > 100:
+    # La categoria és la carpeta; pot ser una ruta de subcarpetes: «Serveis / Pelagia»
+    categoria = ' / '.join(p.strip() for p in categoria.split('/') if p.strip())
+    if len(titulo) > 200 or len(categoria) > 200:
         return None, "Algún campo es demasiado largo"
     if len(contenido.encode('utf-8')) > MAX_PAGINA_BYTES:
         return None, "La página es demasiado grande (máximo 8 MB, imágenes incluidas)"
@@ -3623,13 +3625,30 @@ def carpetas_documentacion():
                                   'actualizado_por': f['actualizado_por']} for f in filas})
 
 
+@app.route('/api/paginas/carpetas', methods=['DELETE'])
+@requiere_login
+def borrar_carpeta_documentacion():
+    """Esborrar una carpeta: només si és buida (sense pàgines ni subcarpetes)."""
+    nombre = ' / '.join(p.strip() for p in str((request.get_json(silent=True) or {}).get('nombre', '') or '').split('/') if p.strip())
+    conexion = conectar_bd()
+    ocupada = conexion.execute("SELECT 1 FROM paginas WHERE categoria = ? OR categoria LIKE ? LIMIT 1", (nombre, nombre + ' / %')).fetchone() \
+        or conexion.execute("SELECT 1 FROM paginas_carpetas WHERE nombre LIKE ? LIMIT 1", (nombre + ' / %',)).fetchone()
+    if ocupada:
+        conexion.close()
+        return jsonify({"error": "La carpeta no está vacía"}), 409
+    conexion.execute('DELETE FROM paginas_carpetas WHERE nombre = ?', (nombre,))
+    conexion.commit()
+    conexion.close()
+    return jsonify({"ok": True})
+
+
 @app.route('/api/paginas/carpetas', methods=['PUT'])
 @requiere_login
 def guardar_carpeta_documentacion():
     datos = request.get_json(silent=True) or {}
-    nombre = str(datos.get('nombre', '') or '').strip()
+    nombre = ' / '.join(p.strip() for p in str(datos.get('nombre', '') or '').split('/') if p.strip())
     introduccion = str(datos.get('introduccion', '') or '')
-    if not nombre or len(nombre) > 100:
+    if not nombre or len(nombre) > 200:
         return jsonify({"error": "Datos incorrectos"}), 400
     if len(introduccion.encode('utf-8')) > MAX_PAGINA_BYTES:
         return jsonify({"error": "La página es demasiado grande (máximo 8 MB, imágenes incluidas)"}), 400
@@ -4023,6 +4042,9 @@ def reservar_solicitud(id):
 
 # ---------- Registrar el servei: calendari, diari d'activitat i carpeta «Serveis» ----------
 CARPETA_SERVEIS = 'Serveis'
+SUBCARPETA_SERVEIS = {'pelagia': 'Pelagia', 'tanque': 'Tancs de proves', 'instrumento': 'Instrumentació',
+                      'salinidad': 'Salinitat', 'fondeo': 'Fondejos', 'prototipado': 'Prototipatge',
+                      'idi': 'R+D+I', 'contacto': 'Consultes'}
 NOMBRE_SERVICIO = {'pelagia': 'Pelagia', 'tanque': 'Tancs de proves', 'instrumento': "Préstec d'instrument",
                    'salinidad': 'Anàlisi de salinitat', 'fondeo': 'Fondeig', 'prototipado': 'Prototipatge',
                    'idi': 'R+D+I', 'contacto': 'Consulta'}
@@ -4126,15 +4148,16 @@ def registrar_servicio(id):
     pagina_id = fila['pagina_id']
     if datos.get('servicios') and not pagina_id:
         titulo_pag = f"{dias[0] if dias else fila['creado'][:10]} · {titulo}"[:200]
+        carpeta_pag = f"{CARPETA_SERVEIS} / {SUBCARPETA_SERVEIS.get(fila['tipo'], 'Altres')}"
         contenido = (detalle + '<h2>Sol·licitud</h2><p>' + esc_html(fila['cuerpo']).replace('\n', '<br>') + '</p>'
                      + (f"<h2>Notes internes</h2><p>{esc_html(fila['notas']).replace(chr(10), '<br>')}</p>" if fila['notas'] else ''))
         nombre = nombre_sesion()
         cursor = conexion.execute(
             'INSERT INTO paginas (titulo, categoria, contenido, creado_por, creado_por_id, actualizado_por) VALUES (?, ?, ?, ?, ?, ?)',
-            (titulo_pag, CARPETA_SERVEIS, contenido, nombre, session.get('usuario_id'), nombre))
+            (titulo_pag, carpeta_pag, contenido, nombre, session.get('usuario_id'), nombre))
         pagina_id = cursor.lastrowid
         conexion.execute('INSERT INTO paginas_versiones (pagina_id, titulo, categoria, contenido, editado_por) VALUES (?, ?, ?, ?, ?)',
-                         (pagina_id, titulo_pag, CARPETA_SERVEIS, contenido, nombre))
+                         (pagina_id, titulo_pag, carpeta_pag, contenido, nombre))
         if fila['adjunto_archivo']:
             origen = os.path.join(SOLICITUDES_DIR, fila['adjunto_archivo'])
             if os.path.exists(origen):
