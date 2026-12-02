@@ -96,6 +96,7 @@ export default {
     'Esta solicitud no tiene días que reservar': { ca: 'Aquesta sol·licitud no té dies per reservar', es: 'Esta solicitud no tiene días que reservar', en: 'This request has no days to book' },
     'Envío no configurado en el servidor': { ca: 'El correu no està configurat al servidor', es: 'Envío no configurado en el servidor', en: 'Email is not configured on the server' },
     'Escribe qué hace falta': { ca: 'Escriu què cal', es: 'Escribe qué hace falta', en: 'Say what is needed' },
+    'La petición de ese año está cerrada': { ca: 'La petició d\'aquell any està tancada', es: 'La petición de ese año está cerrada', en: 'That year\'s request is closed' },
     'La carpeta no está vacía': { ca: 'La carpeta no és buida', es: 'La carpeta no está vacía', en: 'The folder is not empty' },
     'Escribe la respuesta': { ca: 'Escriu la resposta', es: 'Escribe la respuesta', en: 'Write the reply' },
     'No se ha podido enviar el correo': { ca: "No s'ha pogut enviar el correu", es: 'No se ha podido enviar el correo', en: 'The email could not be sent' },
@@ -914,8 +915,13 @@ export default {
 
   necesidades: {
     tabCompras: { ca: 'Compres', es: 'Compras', en: 'Purchases' },
-    tabPresupuesto: { ca: 'Petició de pressupost', es: 'Petición de presupuesto', en: 'Budget request' },
-    titulo: { ca: 'Petició de pressupost anual', es: 'Petición de presupuesto anual', en: 'Annual budget request' },
+    tabPresupuesto: { ca: 'Petició pressupostos SIO', es: 'Petición presupuestos SIO', en: 'SIO budget request' },
+    titulo: { ca: 'Petició pressupostos SIO', es: 'Petición presupuestos SIO', en: 'SIO budget request' },
+    oberta: { ca: 'oberta', es: 'abierta', en: 'open' },
+    historic: { ca: 'històric', es: 'histórico', en: 'archive' },
+    obertaFins: { ca: 'Petició de {anyo} oberta: s\'hi pot apuntar material fins al {fecha}.', es: 'Petición de {anyo} abierta: se puede apuntar material hasta el {fecha}.', en: '{anyo} request open: items can be added until {fecha}.' },
+    tancada: { ca: 'La petició de {anyo} està tancada: només es pot consultar. Encara se\'n pot canviar l\'estat (aprovada, comprada...).', es: 'La petición de {anyo} está cerrada: solo se puede consultar. Todavía se puede cambiar su estado (aprobada, comprada...).', en: 'The {anyo} request is closed: view only. Its status (approved, bought...) can still be changed.' },
+    vaA: { ca: 'S\'apunta a la petició de {anyo} (oberta fins al {fecha}).', es: 'Se apunta en la petición de {anyo} (abierta hasta el {fecha}).', en: 'Goes into the {anyo} request (open until {fecha}).' },
     ayuda: { ca: "Apunteu aquí, en quant ho veieu, el material inventariable que caldrà comprar (instruments, informàtica, màquines...): què és, quant costa aproximadament i per què cal. Quan toqui fer la petició anual de pressupost, estarà tot recollit per categories i prioritats, i es pot descarregar o imprimir.", es: 'Apuntad aquí, en cuanto lo veáis, el material inventariable que hará falta comprar (instrumentos, informática, máquinas...): qué es, cuánto cuesta aproximadamente y por qué hace falta. Cuando toque hacer la petición anual de presupuesto, estará todo recogido por categorías y prioridades, y se puede descargar o imprimir.', en: 'Note here, as soon as you see it, the equipment that will need buying (instruments, IT, machines...): what it is, its approximate cost and why it is needed. When the annual budget request is due, everything is collected by category and priority, and can be downloaded or printed.' },
     nueva: { ca: 'Afegir una necessitat', es: 'Añadir una necesidad', en: 'Add a need' },
     anyo: { ca: 'Petició de', es: 'Petición de', en: 'Request for' },

@@ -23,9 +23,13 @@ const lista = ref([])
 const usuarios = ref([])
 const error = ref('')
 const mensaje = ref('')
-const anyoSiguiente = new Date().getFullYear() + 1
-const anyo = ref(anyoSiguiente)
-const vacio = () => ({ id: null, anyo: anyo.value, concepto: '', categoria: 'instrumentacio', tipo: 'inventariable', cantidad: 1, precio: '',
+// Petició oberta (la decideix el servidor segons la data de tancament) i data de tancament
+const anyoAbierto = ref(null)
+const cierre = ref('')
+const anyo = ref(null)          // l'any que es mira (els altres, només per consultar l'històric)
+const cerrado = computed(() => anyoAbierto.value !== null && anyo.value !== anyoAbierto.value)
+const fechaLarga = (iso) => iso ? new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : ''
+const vacio = () => ({ id: null, anyo: anyoAbierto.value, concepto: '', categoria: 'instrumentacio', tipo: 'inventariable', cantidad: 1, precio: '',
   prioridad: 'mitjana', justificacion: '', enlace: '', solicitante_id: props.sesion.usuario_id || '', estado: 'proposta', importe_aprobado: '' })
 const form = ref(null)
 
@@ -34,10 +38,12 @@ const cargar = async () => {
   const r = await api('/api/necesidades')
   if (!r.ok) { error.value = t('intranet.comun.errorDesconocido'); return }
   const d = await r.json(); lista.value = d.necesidades; usuarios.value = d.usuarios
+  anyoAbierto.value = d.anyo_abierto; cierre.value = d.cierre
+  if (anyo.value === null) anyo.value = d.anyo_abierto
 }
 onMounted(cargar)
 
-const anyos = computed(() => [...new Set([anyoSiguiente, new Date().getFullYear(), ...lista.value.map(n => n.anyo)])].sort((a, b) => b - a))
+const anyos = computed(() => [...new Set([anyoAbierto.value, ...lista.value.map(n => n.anyo)].filter(Boolean))].sort((a, b) => b - a))
 const delAnyo = computed(() => lista.value.filter(n => n.anyo === anyo.value))
 const vigentes = computed(() => delAnyo.value.filter(n => n.estado !== 'denegada'))
 const grupos = computed(() => CATEGORIAS.map(c => {
@@ -56,7 +62,7 @@ const guardar = async () => {
   const d = await r.json().catch(() => ({}))
   if (!r.ok) { error.value = traducirError(d.error) || t('intranet.comun.noGuardado'); return }
   lista.value = d.necesidades; usuarios.value = d.usuarios
-  anyo.value = f.anyo; form.value = null
+  anyo.value = anyoAbierto.value; form.value = null
   mensaje.value = t('intranet.necesidades.guardada')
 }
 const cambiarEstado = async (n, estado) => {
@@ -110,18 +116,17 @@ const imprimir = () => {
         <h2>📋 {{ $t('intranet.necesidades.titulo') }}</h2>
         <p class="ayuda">{{ $t('intranet.necesidades.ayuda') }}</p>
       </div>
-      <button v-if="!form" type="button" class="btn-principal" @click="nueva">＋ {{ $t('intranet.necesidades.nueva') }}</button>
+      <button v-if="!form && !cerrado" type="button" class="btn-principal" @click="nueva">＋ {{ $t('intranet.necesidades.nueva') }}</button>
     </div>
     <p v-if="mensaje" class="ok" role="status">{{ mensaje }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <!-- Formulari -->
     <form v-if="form" class="form-nec" @submit.prevent="guardar">
+      <p class="nota-anyo">{{ $t('intranet.necesidades.vaA', { anyo: anyoAbierto, fecha: fechaLarga(cierre) }) }}</p>
       <div class="fila">
         <label class="ancho">{{ $t('intranet.necesidades.col.concepto') }}
           <input v-model="form.concepto" maxlength="200" required :placeholder="$t('intranet.necesidades.conceptoPh')"></label>
-        <label>{{ $t('intranet.necesidades.anyo') }}
-          <select v-model.number="form.anyo"><option v-for="a in [anyoSiguiente + 1, anyoSiguiente, anyoSiguiente - 1]" :key="a" :value="a">{{ a }}</option></select></label>
       </div>
       <div class="fila">
         <label>{{ $t('intranet.necesidades.col.categoria') }}
@@ -153,10 +158,12 @@ const imprimir = () => {
     <!-- Any i resum -->
     <div class="barra">
       <label class="selector-anyo">{{ $t('intranet.necesidades.peticionDe') }}
-        <select v-model.number="anyo"><option v-for="a in anyos" :key="a" :value="a">{{ a }}</option></select></label>
+        <select v-model.number="anyo" @change="form = null"><option v-for="a in anyos" :key="a" :value="a">{{ a }}{{ a === anyoAbierto ? ' · ' + $t('intranet.necesidades.oberta') : ' · ' + $t('intranet.necesidades.historic') }}</option></select></label>
       <button type="button" class="btn-mini" :disabled="!delAnyo.length" @click="csv">⬇️ Excel (CSV)</button>
       <button type="button" class="btn-mini" :disabled="!delAnyo.length" @click="imprimir">🖨️ {{ $t('intranet.necesidades.imprimir') }}</button>
     </div>
+    <p v-if="anyoAbierto && !cerrado" class="avis obert">🟢 {{ $t('intranet.necesidades.obertaFins', { anyo: anyoAbierto, fecha: fechaLarga(cierre) }) }}</p>
+    <p v-else-if="cerrado" class="avis tancat">🔒 {{ $t('intranet.necesidades.tancada', { anyo }) }}</p>
     <div v-if="delAnyo.length" class="resumen">
       <div><span>{{ $t('intranet.necesidades.total') }}</span><strong>{{ euros(total) }}</strong></div>
       <div v-for="p in PRIORIDADES" :key="p" :class="'p-' + p"><span>{{ $t('intranet.necesidades.prio.' + p) }}</span><strong>{{ euros(porPrioridad[p]) }}</strong></div>
@@ -180,8 +187,8 @@ const imprimir = () => {
           <option v-for="e in ESTADOS" :key="e" :value="e">{{ $t('intranet.necesidades.estado.' + e) }}</option>
         </select>
         <span class="acc">
-          <button type="button" class="btn-mini" :aria-label="$t('intranet.comun.editar')" @click="editar(n)">✏️</button>
-          <button v-if="n.puede_borrar" type="button" class="btn-mini peligro" :aria-label="$t('intranet.comun.borrar')" @click="borrar(n)">🗑️</button>
+          <button v-if="!cerrado" type="button" class="btn-mini" :aria-label="$t('intranet.comun.editar')" @click="editar(n)">✏️</button>
+          <button v-if="n.puede_borrar && !cerrado" type="button" class="btn-mini peligro" :aria-label="$t('intranet.comun.borrar')" @click="borrar(n)">🗑️</button>
         </span>
       </div>
     </section>
@@ -207,6 +214,10 @@ input, select, textarea { font: inherit; padding: 7px 8px; border: 1px solid #cc
 textarea { width: 100%; box-sizing: border-box; }
 .botones, .barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .barra { margin: 6px 0 12px; }
+.avis { margin: 0 0 14px; padding: 9px 12px; border-radius: 6px; font-size: 0.9rem; }
+.avis.obert { background: #e6f4ea; color: #1e6b34; }
+.avis.tancat { background: #eef1f4; color: #3d4a5c; }
+.nota-anyo { margin: 0 0 10px; font-weight: bold; color: #012169; font-size: 0.9rem; }
 .selector-anyo { display: flex; gap: 8px; align-items: center; font-weight: bold; color: #012169; }
 .selector-anyo select { font-weight: bold; color: #012169; border: 2px solid #012169; }
 .resumen { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }

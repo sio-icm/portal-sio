@@ -10,6 +10,7 @@ import shutil
 import time
 import unicodedata
 import urllib.parse
+import urllib.request
 import uuid
 from collections import defaultdict, deque
 from datetime import date, timedelta
@@ -4195,6 +4196,20 @@ CATEGORIAS_NECESIDAD = ('instrumentacio', 'informatica', 'maquinaria', 'vehicles
 TIPOS_NECESIDAD = ('inventariable', 'fungible')
 PRIORIDADES_NECESIDAD = ('alta', 'mitjana', 'baixa')
 ESTADOS_NECESIDAD = ('proposta', 'inclosa', 'aprovada', 'denegada', 'comprada')
+# Data de tancament: l'1 de desembre és l'últim dia per apuntar material a la petició de l'any següent.
+# Després, la petició oberta passa a ser la de l'any de després. Els anys tancats només es consulten
+# (i se'n pot canviar l'estat i l'import aprovat, que arriben més tard).
+TANCAMENT_NECESIDADES = (12, 1)
+
+
+def anyo_necesidades_abierto(hoy=None):
+    hoy = hoy or date.today()
+    return hoy.year + 1 if (hoy.month, hoy.day) <= TANCAMENT_NECESIDADES else hoy.year + 2
+
+
+def cierre_necesidades(anyo):
+    mes, dia = TANCAMENT_NECESIDADES
+    return date(anyo - 1, mes, dia).isoformat()
 
 
 def crear_tablas_necesidades():
@@ -4232,7 +4247,7 @@ def validar_necesidad(conexion, datos):
     if len(concepto) > 200:
         return None, "Algún campo es demasiado largo"
     try:
-        anyo = int(datos.get('anyo') or date.today().year + 1)
+        anyo = int(datos.get('anyo') or anyo_necesidades_abierto())
         cantidad = int(datos.get('cantidad') or 1)
         precio = round(float(str(datos.get('precio') or 0).replace(',', '.')), 2)
         aprobado = datos.get('importe_aprobado')
@@ -4272,8 +4287,10 @@ def necesidad_json(fila):
 @requiere_login
 def gestionar_necesidades():
     conexion = conectar_bd()
+    abierto = anyo_necesidades_abierto()
     if request.method == 'POST':
-        valores, error = validar_necesidad(conexion, request.get_json(silent=True) or {})
+        # Sempre a la petició oberta
+        valores, error = validar_necesidad(conexion, {**(request.get_json(silent=True) or {}), 'anyo': abierto})
         if error:
             conexion.close()
             return jsonify({"error": error}), 400
@@ -4286,7 +4303,8 @@ def gestionar_necesidades():
         "ORDER BY n.anyo DESC, CASE n.prioridad WHEN 'alta' THEN 0 WHEN 'mitjana' THEN 1 ELSE 2 END, n.categoria, n.id").fetchall()
     usuarios = [dict(u) for u in conexion.execute('SELECT id, nombre FROM usuarios WHERE activo = 1 ORDER BY nombre')]
     conexion.close()
-    return jsonify({'necesidades': [necesidad_json(f) for f in filas], 'usuarios': usuarios}), (201 if request.method == 'POST' else 200)
+    return jsonify({'necesidades': [necesidad_json(f) for f in filas], 'usuarios': usuarios,
+                    'anyo_abierto': abierto, 'cierre': cierre_necesidades(abierto)}), (201 if request.method == 'POST' else 200)
 
 
 @app.route('/api/necesidades/<int:id>', methods=['PUT', 'DELETE'])
@@ -4297,14 +4315,23 @@ def modificar_necesidad(id):
     if not fila:
         conexion.close()
         return jsonify({"error": "No existe"}), 404
+    cerrado = fila['anyo'] != anyo_necesidades_abierto()
     if request.method == 'DELETE':
+        if cerrado:
+            conexion.close()
+            return jsonify({"error": "La petición de ese año está cerrada"}), 403
         if not (session.get('es_admin') or fila['creado_por_id'] == session.get('usuario_id')):
             conexion.close()
             return jsonify({"error": "Solo puede borrarlo quien lo creó o un administrador"}), 403
         conexion.execute('DELETE FROM necesidades WHERE id = ?', (id,))
     else:
         # Tothom pot editar (és una llista de l'equip); es guarda qui ho ha canviat
-        datos = {**dict(fila), **(request.get_json(silent=True) or {})}
+        cambios = request.get_json(silent=True) or {}
+        if cerrado:
+            # Any tancat: només l'estat i l'import aprovat
+            cambios = {k: v for k, v in cambios.items() if k in ('estado', 'importe_aprobado')}
+        cambios.pop('anyo', None)
+        datos = {**dict(fila), **cambios}
         valores, error = validar_necesidad(conexion, datos)
         if error:
             conexion.close()
@@ -4314,6 +4341,60 @@ def modificar_necesidad(id):
     conexion.commit()
     conexion.close()
     return gestionar_necesidades()
+
+
+
+# ---------- Boia del Somorrostro: les dades d'ara (finestra de la portada) ----------
+# Les mateixes que la targeta «Ara» del tauler: vent, temperatura de l'aigua i de l'aire, de l'ERDDAP
+# d'ICATMAR. Es llegeixen com a molt cada 10 minuts (la boia en dona cada 20) i només si tenen menys de 3 h.
+ERDDAP_BOIA = 'https://erddap.icatmar.cat/erddap/tabledap/'
+_boia_cache = {'t': 0.0, 'datos': None}
+
+
+def _ultim_valor_erddap(dataset, variables):
+    """Últim valor vàlid de cada variable a les darreres 3 hores: {var: (hora_iso, valor)}."""
+    desde = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 3 * 3600))
+    url = f"{ERDDAP_BOIA}{dataset}.csv?time,{','.join(variables)}&time%3E={desde}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'SIO-web'}), timeout=8) as r:
+        linies = r.read(500_000).decode('utf-8', 'replace').strip().splitlines()
+    resultat = {}
+    for linia in linies[2:]:              # capçalera i unitats
+        camps = linia.split(',')
+        if len(camps) != len(variables) + 1:
+            continue
+        for var, valor in zip(variables, camps[1:]):
+            try:
+                v = float(valor)
+            except ValueError:
+                continue
+            if v == v:                    # no NaN
+                resultat[var] = (camps[0], v)
+    return resultat
+
+
+@app.route('/api/boia/ara')
+def boia_ara():
+    ara = time.time()
+    if _boia_cache['datos'] is None or ara - _boia_cache['t'] > 600:
+        datos = {}
+        try:
+            meteo = _ultim_valor_erddap('BUOY_SOMO_METEO', ['WSPD', 'WDIR', 'DRYT'])
+            ctd = _ultim_valor_erddap('BUOY_SOMO_CTD', ['TEMP'])
+            for clau, (font, var) in {'vent': (meteo, 'WSPD'), 'direccio': (meteo, 'WDIR'),
+                                      'aire': (meteo, 'DRYT'), 'aigua': (ctd, 'TEMP')}.items():
+                if var in font:
+                    datos[clau] = round(font[var][1], 1)
+            horas = [v[0] for f in (meteo, ctd) for v in f.values()]
+            if horas:
+                datos['hora'] = max(horas)
+        except Exception as e:            # sense dades: la finestra no les ensenya
+            app.logger.warning('Boia: no s\'han pogut llegir les dades: %s', e)
+            if _boia_cache['datos'] is not None and ara - _boia_cache['t'] < 3 * 3600:
+                datos = _boia_cache['datos']
+        _boia_cache.update(t=ara, datos=datos)
+    resp = jsonify(_boia_cache['datos'])
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
 
 
 if __name__ == '__main__':

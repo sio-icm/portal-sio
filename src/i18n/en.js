@@ -38,6 +38,9 @@ export default {
   inicio: {
     titulo: 'Oceanographic Engineering Service (SIO) · ICM-CSIC',
     boia: {
+      vent: "Wind",
+      aigua: "Sea temperature",
+      aire: "Air temperature",
       moure: "Drag to move the window",
       directe: "Live",
       titulo: "Somorrostro buoy",
