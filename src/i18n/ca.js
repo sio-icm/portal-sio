@@ -38,11 +38,11 @@ export default {
   inicio: {
     titulo: "Servei d'Enginyeria Oceanogràfica (SIO) · ICM-CSIC",
     boia: {
-      directe: "Dades en directe",
-      titulo: "Boia oceanogràfica del Somorrostro",
-      texto: "Fondejada davant la platja del Somorrostro (Barcelona), a uns 1,5 km de la costa, la boia mesura contínuament el vent, la temperatura de l'aire i de l'aigua, el corrent i la humitat. Abans era d'ICATMAR; ara és de l'ICM i la manté el SIO. Les dades es poden consultar en obert, en temps real.",
-      boton: "Veure les dades de la boia",
-      alt: "La boia oceanogràfica del Somorrostro al mar, davant de Barcelona"
+      directe: "En directe",
+      titulo: "Boia del Somorrostro",
+      veureGran: "Veure-la en gran",
+      tancar: "Tancar",
+      pestanya: "Obrir en una pestanya nova"
     },
     carrusel: {
       peces: {

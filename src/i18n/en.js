@@ -38,11 +38,11 @@ export default {
   inicio: {
     titulo: 'Oceanographic Engineering Service (SIO) · ICM-CSIC',
     boia: {
-      directe: "Live data",
-      titulo: "Somorrostro oceanographic buoy",
-      texto: "Moored off Somorrostro beach (Barcelona), about 1.5 km from the coast, the buoy continuously measures wind, air and water temperature, current and humidity. Formerly run by ICATMAR, it now belongs to ICM and is maintained by SIO. Its data are openly available in real time.",
-      boton: "See the buoy data",
-      alt: "The Somorrostro oceanographic buoy at sea, off Barcelona"
+      directe: "Live",
+      titulo: "Somorrostro buoy",
+      veureGran: "View full size",
+      tancar: "Close",
+      pestanya: "Open in a new tab"
     },
     carrusel: {
       peces: {
