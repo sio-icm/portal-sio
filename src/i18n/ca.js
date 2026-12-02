@@ -39,6 +39,14 @@ export default {
   inicio: {
     titulo: "Servei d'Enginyeria Oceanogràfica (SIO) · ICM-CSIC",
     boia: {
+      aiguaCurt: "Temp. aigua",
+      aireCurt: "Temp. aire",
+      ara: "Ara",
+      boia: "Boia",
+      araMateix: "ara mateix",
+      faMin: "fa {n} min",
+      faHores: "fa {n} h",
+      bloquejar: "Bloquejar la boia (per poder baixar la pàgina)",
       girar: "Clica o toca per girar la boia",
       vent: "Vent",
       aigua: "Temperatura de l'aigua",

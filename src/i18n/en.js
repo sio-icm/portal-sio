@@ -39,6 +39,14 @@ export default {
   inicio: {
     titulo: 'Oceanographic Engineering Service (SIO) · ICM-CSIC',
     boia: {
+      aiguaCurt: "Sea temp.",
+      aireCurt: "Air temp.",
+      ara: "Now",
+      boia: "Buoy",
+      araMateix: "just now",
+      faMin: "{n} min ago",
+      faHores: "{n} h ago",
+      bloquejar: "Lock the buoy (to scroll the page)",
       girar: "Click or tap to rotate the buoy",
       vent: "Wind",
       aigua: "Sea temperature",
