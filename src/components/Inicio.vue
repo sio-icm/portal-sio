@@ -13,9 +13,9 @@ import EquipoSio from './EquipoSio.vue'
     <!-- Boia del Somorrostro en directe: finestra flotant -->
     <BoiaDirecte />
     <!-- Sota el carrusel, desplaçant-se cap avall: les mateixes pàgines de Notícies, Memòria i Equip -->
-    <section id="noticias" class="seccion-portada fosca"><NoticiasSio en-portada /></section>
-    <section id="equipo" class="seccion-portada clara"><EquipoSio en-portada /></section>
-    <section id="memoria" class="seccion-portada mitjana"><MemoriaAnual en-portada /></section>
+    <section id="noticias" class="seccion-portada cel"><NoticiasSio en-portada /></section>
+    <section id="equipo" class="seccion-portada mitjana"><EquipoSio en-portada /></section>
+    <section id="memoria" class="seccion-portada clara"><MemoriaAnual en-portada /></section>
   </div>
 </template>
 
@@ -25,8 +25,8 @@ import EquipoSio from './EquipoSio.vue'
 .seccion-portada { scroll-margin-top: 20px; }
 /* Fons blaus, que continuen el blau del carrusel; cada part d'un to diferent */
 /* Línia molt fina entre el carrusel i el que hi ha a sota */
-.seccion-portada.fosca { border-top: 1px solid rgba(160, 196, 236, 0.6); }
-.seccion-portada.fosca { background: linear-gradient(180deg, #2c4884 0%, #0d2b6b 55%, #012169 100%); --portada-titulo: #fff; --portada-subtitulo: #c9d6ea; }
+/* Notícies en blau cel: contrasta amb el carrusel i convida a baixar */
+.seccion-portada.cel { border-top: 1px solid rgba(160, 196, 236, 0.6); background: linear-gradient(180deg, #cfe3f6 0%, #e6f0fa 100%); --portada-titulo: #012169; --portada-subtitulo: #3d5274; }
 .seccion-portada.clara { background: linear-gradient(180deg, #dbe8f5 0%, #eef4fa 100%); --portada-titulo: #012169; --portada-subtitulo: #3d5274; }
 .seccion-portada.mitjana { background: linear-gradient(180deg, #0a5a96 0%, #0b3f7c 100%); --portada-titulo: #fff; --portada-subtitulo: #d3e3f3; }
 </style>

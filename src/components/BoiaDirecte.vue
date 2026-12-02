@@ -10,16 +10,10 @@ const BASE = 'https://iot.icm.csic.es/boiasomorrostro/'
 const URL_VISTA = BASE + '#PANEL=hidden'                                      // només la boia (vista 3D)
 const URL_COMPLETA = BASE + '#SECTION=observations&TIMESCALE=1h&PANEL=compact' // amb les dades
 
-const CLAU = 'sio_boia_tancada'
-let tancadaAbans = false
-try { tancadaAbans = sessionStorage.getItem(CLAU) === '1' } catch { /* sense memòria: es mostra */ }
-const visible = ref(!tancadaAbans)
+// Surt sempre en obrir o refrescar la portada; la ✕ la tanca fins que es torna a carregar
+const visible = ref(true)
 const gran = ref(false)
-
-const tancar = () => {
-  visible.value = false
-  try { sessionStorage.setItem(CLAU, '1') } catch { /* res */ }
-}
+const tancar = () => { visible.value = false }
 
 // Arrossegar la finestra per la barra (ratolí i dit)
 const finestra = ref(null)
@@ -116,12 +110,12 @@ onBeforeUnmount(() => {
 .boto:hover { background: rgba(255, 255, 255, 0.32); }
 
 /* FINESTRA FLOTANT: més estreta i alta, perquè es vegi Barcelona darrere la boia */
-.finestra-boia { position: fixed; right: 20px; bottom: 20px; z-index: 10001; width: 290px; border-radius: 10px; overflow: hidden; background: #012169; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4); border: 1px solid rgba(160, 196, 236, 0.5); animation: entra 0.5s ease 0.6s both; }
+.finestra-boia { position: fixed; right: 20px; bottom: 20px; z-index: 10001; width: 330px; border-radius: 10px; overflow: hidden; background: #012169; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4); border: 1px solid rgba(160, 196, 236, 0.5); animation: entra 0.5s ease 0.6s both; }
 @keyframes entra { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
 .arrossegant { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5); }
-.vista { position: relative; height: 300px; overflow: hidden; background: #0b2a66; }
+.vista { position: relative; height: min(440px, calc(100vh - 140px)); height: min(440px, calc(100svh - 140px)); overflow: hidden; background: #0b2a66; }
 /* El tauler a mida d'escriptori, reduït a la meitat i retallat pel centre. S'hi pot girar la boia. */
-.vista iframe { position: absolute; left: 50%; top: 50%; width: 1100px; height: 880px; border: 0; transform: translate(-50%, -50%) scale(0.5); transform-origin: center; }
+.vista iframe { position: absolute; left: 50%; top: 50%; width: 1240px; height: 1160px; border: 0; transform: translate(-50%, -50%) scale(0.5); transform-origin: center; }
 /* Mentre s'arrossega, el tauler no es queda el ratolí */
 .arrossegant .vista iframe { pointer-events: none; }
 .directe { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 10px; background: rgba(1, 33, 105, 0.75); color: #8fe3b0; font-size: 0.66rem; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; pointer-events: none; }
@@ -135,8 +129,8 @@ onBeforeUnmount(() => {
 .boia-gran iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 
 @media (max-width: 768px) {
-  .finestra-boia { right: 10px; bottom: 10px; width: min(210px, 56vw); }
-  .vista { height: 220px; }
+  .finestra-boia { right: 10px; bottom: 10px; width: min(230px, 60vw); }
+  .vista { height: min(300px, 45vh); height: min(300px, 45svh); }
   .vista iframe { transform: translate(-50%, -50%) scale(0.36); }
   .boia-gran { padding: 0; }
   .boia-gran .marc { width: 100%; height: 100%; border-radius: 0; }

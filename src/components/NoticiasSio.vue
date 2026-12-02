@@ -132,8 +132,8 @@ const backgroundStyle = computed(() => {
 .noticias-page.en-portada .titulo-seccion { display: block; text-align: center; font-family: 'Figtree', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 2.4rem; letter-spacing: 0.5px; color: var(--portada-titulo, #012169); padding-bottom: 0; margin-bottom: 10px; }
 .noticias-page.en-portada .titulo-seccion { border-bottom: none; }
 .noticias-page.en-portada .titulo-seccion::after { display: none; }
-.noticias-page.en-portada .subtitulo { text-align: center; margin: 0 auto 35px; color: var(--portada-subtitulo, #555); }
-.noticias-page.en-portada .contenido-noticias { padding-top: 50px; }
+.noticias-page.en-portada .subtitulo { text-align: center; margin: 0 auto 22px; color: var(--portada-subtitulo, #555); }
+.noticias-page.en-portada .contenido-noticias { padding-top: 26px; }
 @media (max-width: 768px) { .noticias-page.en-portada .contenido-noticias { padding-top: 30px; } .noticias-page.en-portada .titulo-seccion { font-size: 1.8rem; } }
 .noticias-page { position: relative; min-height: 100vh; padding-bottom: 80px; background-color: #f4f7f9; }
 .fondo-noticias { position: absolute; top: 0; left: 0; width: 100%; height: 550px; background-image: linear-gradient(rgba(1, 33, 105, 0.65), rgba(1, 33, 105, 0.85)), url('/instrumentacion.webp'); background-size: cover; background-position: center; z-index: 0; }

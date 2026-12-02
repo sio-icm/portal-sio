@@ -192,11 +192,11 @@ const finalizarArrastre = (evento) => {
   margin-top: -140px !important; 
   top: 0;
   left: 0;
-  /* Com a màxim 750px; en pantalles baixes (portàtils) s'escurça perquè les fitxes de
-     l'inici, que van a sota a la part blanca, es vegin sense baixar */
-  height: 750px;
-  height: clamp(600px, calc(100vh - 80px), 750px);
-  height: clamp(600px, calc(100svh - 80px), 750px);
+  /* Deixa veure a sota el títol de Notícies i el començament de les fotos,
+     perquè es vegi que hi ha més coses i la gent baixi */
+  height: 650px;
+  height: clamp(480px, calc(100vh - 260px), 700px);
+  height: clamp(480px, calc(100svh - 260px), 700px);
   z-index: 1 !important; 
   cursor: grab; 
   /* Fuerza al contenedor a comportarse como un bloque 3D rígido */
