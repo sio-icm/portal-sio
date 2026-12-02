@@ -896,6 +896,7 @@ export default {
     notas: { ca: 'Notes internes', es: 'Notas internas', en: 'Internal notes' },
     notasPh: { ca: 'Només les veu el SIO (qui se n\'encarrega, què falta...).', es: 'Solo las ve el SIO (quién se encarga, qué falta...).', en: 'Only visible to SIO (who is handling it, what is missing...).' },
     guardado: { ca: 'Desat.', es: 'Guardado.', en: 'Saved.' },
+    noExiste: { ca: "La sol·licitud nº {id} no existeix (potser s'ha esborrat).", es: 'La solicitud nº {id} no existe (quizá se ha borrado).', en: 'Request no. {id} does not exist (it may have been deleted).' },
     registrarTitulo: { ca: 'Registrar el servei', es: 'Registrar el servicio', en: 'Record the service' },
     registrarAyuda: { ca: "Marqueu qui del SIO hi participa: surt al calendari com a «Servei» (compta per als avisos de falta de personal), queda una nota al diari d'activitat i una pàgina a Documentació › Serveis amb els documents.", es: 'Marcad quién del SIO participa: sale en el calendario como «Servicio» (cuenta para los avisos de falta de personal), queda una nota en el diario de actividad y una página en Documentación › Servicios con los documentos.', en: 'Mark who from SIO takes part: they appear in the calendar as «Service» (counts for staff shortage warnings), with a note in the activity log and a page in Documents › Services with the files.' },
     implicados: { ca: 'Personal del SIO implicat:', es: 'Personal del SIO implicado:', en: 'SIO staff involved:' },

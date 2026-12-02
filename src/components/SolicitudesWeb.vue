@@ -40,7 +40,7 @@ const nNuevas = computed(() => lista.value.filter(s => s.estado === 'nova').leng
 const abrir = async (id) => {
   error.value = ''; mensaje.value = ''; respuesta.value = ''; estadoTras.value = ''
   const r = await api(`/api/solicitudes/${id}`)
-  if (!r.ok) { error.value = t('intranet.comun.errorDesconocido'); return }
+  if (!r.ok) { error.value = r.status === 404 ? t('intranet.solicitudes.noExiste', { id }) : t('intranet.comun.errorDesconocido'); return }
   actual.value = await r.json()
   prepararRegistro(actual.value)
   window.scrollTo?.({ top: 0, behavior: 'smooth' })
