@@ -671,6 +671,7 @@ export default {
         alt: "The SILVER2 legged robot on the seafloor",
         fotos: ["BlueBoat, the surface vehicle for coastal tests", "SEABOTS, surface vehicle for coastal surveys", "DataXplorer, autonomous vehicle for month-long offshore campaigns", "Benthic lander on the seafloor"],
         videoLocal: "Video: BLUE Lab BlueBoat trials",
+        videoTexto: "BlueBoat trials off Barcelona's Port Olímpic: Pedro Agúndez, Korneel Somers and our skipper, Brian Nicolás, follow its navigation and control the mission from a laptop.",
         enlace: "More about BLUE Lab"
       },
       {

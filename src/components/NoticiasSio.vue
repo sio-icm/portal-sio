@@ -1,4 +1,6 @@
 <script setup>
+// enPortada: la pàgina es mostra dins de la portada (sota el carrusel)
+defineProps({ enPortada: { type: Boolean, default: false } })
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 const fondoNoticias = '/instrumentacion.webp'
@@ -16,7 +18,7 @@ const noticias = [
     fecha: '2026-12-01', imagen: '/fotos/noticias/bluelab-silver2.webp', ampliada: '/fotos/noticias/bluelab-silver2.webp',
     galeria: ['/fotos/noticias/bluelab-blueboat.webp', '/fotos/noticias/bluelab-seabots.webp', '/fotos/noticias/bluelab-dataxplorer.webp',
       '/fotos/noticias/bluelab-lander.webp'],
-    videoLocal: '/fotos/noticias/blueboat-noticia.mp4',
+    videoLocal: '/fotos/noticias/blueboat-noticia.mp4', videoTexto: true,
     enlace: '/bluelab'
   },
   {
@@ -71,11 +73,11 @@ const backgroundStyle = computed(() => {
 </script>
 
 <template>
-  <div class="noticias-page">
-    <div class="fondo-noticias"></div>
+  <div class="noticias-page" :class="{ 'en-portada': enPortada }">
+    <div v-if="!enPortada" class="fondo-noticias"></div>
 
     <div class="contenedor-ancho contenido-noticias">
-      <h1 class="titulo-seccion">{{ $t('noticias.titulo') }}</h1>
+      <component :is="enPortada ? 'h2' : 'h1'" class="titulo-seccion">{{ $t('noticias.titulo') }}</component>
       <p class="subtitulo">{{ $t('noticias.subtitulo') }}</p>
 
 
@@ -106,6 +108,7 @@ const backgroundStyle = computed(() => {
         <p class="texto-noticia">{{ $t(`noticias.lista[${abierta}].texto`) }}</p>
         <video v-if="noticias[abierta].videoLocal" class="video-noticia" :src="noticias[abierta].videoLocal" controls preload="metadata" playsinline
           :aria-label="$t(`noticias.lista[${abierta}].videoLocal`)" :title="$t(`noticias.lista[${abierta}].videoLocal`)"></video>
+        <p v-if="noticias[abierta].videoLocal && noticias[abierta].videoTexto" class="texto-video">{{ $t(`noticias.lista[${abierta}].videoTexto`) }}</p>
         <div v-if="noticias[abierta].enlace || noticias[abierta].video || noticias[abierta].enlaces" class="enlaces-noticia">
           <a v-if="noticias[abierta].enlace" :href="noticias[abierta].enlace" target="_blank" rel="noopener" class="enlace-noticia">{{ $t(`noticias.lista[${abierta}].enlace`) }} ↗</a>
           <a v-if="noticias[abierta].video" :href="noticias[abierta].video" target="_blank" rel="noopener" class="enlace-noticia">▶ {{ $t(`noticias.lista[${abierta}].video`) }}</a>
@@ -121,6 +124,13 @@ const backgroundStyle = computed(() => {
 </template>
 
 <style scoped>
+
+/* A la portada (en-portada): sense foto de capçalera, títol en blau i menys marge */
+.noticias-page.en-portada { min-height: 0; padding-bottom: 50px; }
+.noticias-page.en-portada .titulo-seccion { color: #012169; font-size: 1.9rem; }
+.noticias-page.en-portada .subtitulo { color: #555; margin-bottom: 25px; }
+.noticias-page.en-portada .contenido-noticias { padding-top: 50px; }
+@media (max-width: 768px) { .noticias-page.en-portada .contenido-noticias { padding-top: 30px; } .noticias-page.en-portada .titulo-seccion { font-size: 1.5rem; } }
 .noticias-page { position: relative; min-height: 100vh; padding-bottom: 80px; background-color: #f4f7f9; }
 .fondo-noticias { position: absolute; top: 0; left: 0; width: 100%; height: 550px; background-image: linear-gradient(rgba(1, 33, 105, 0.65), rgba(1, 33, 105, 0.85)), url('/instrumentacion.webp'); background-size: cover; background-position: center; z-index: 0; }
 .contenido-noticias { position: relative; z-index: 10; padding-top: 120px; }
@@ -158,6 +168,7 @@ const backgroundStyle = computed(() => {
 .modal-imagen img { display: block; width: 100%; max-height: 380px; object-fit: cover; }
 /* El vídeo pren la seva forma (p. ex. vertical, de mòbil), centrat i sense franges negres als costats */
 .video-noticia { display: block; width: auto; height: auto; max-width: calc(100% - 60px); max-height: 460px; margin: 18px auto 0; border-radius: 8px; }
+.texto-video { color: #666; font-size: 0.88rem; font-style: italic; line-height: 1.5; text-align: center; margin: 8px 30px 0; }
 .enlaces-noticia { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 30px 0; }
 .enlace-noticia { background: #012169; color: white; text-decoration: none; font-weight: bold; font-size: 0.9rem; padding: 9px 16px; border-radius: 6px; transition: background 0.2s; }
 .enlace-noticia:hover { background: #0086c0; }

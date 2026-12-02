@@ -10,6 +10,7 @@ import logoSioEn from './assets/logos/logo-sio-blanco-en.png'
 import logoCsic from './assets/csic.png'
 import logoIcm from './assets/icm.png'
 import logoSevero from './assets/severo.png'
+import logoBlueLab from './assets/logobluelabblanco.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -117,6 +118,9 @@ watch(locale, () => actualizarTitulo(route))
           <RouterLink :to="{ name: 'servicios' }" class="nav-item">{{ $t('comun.menu.servicios') }}</RouterLink>
           <RouterLink :to="{ name: 'proyectos' }" class="nav-item">{{ $t('comun.menu.proyectos') }}</RouterLink>
           <RouterLink :to="{ name: 'idi' }" class="nav-item">{{ $t('comun.menu.idi') }}</RouterLink>
+          <RouterLink :to="{ name: 'bluelab' }" class="nav-bluelab" aria-label="BLUE Lab">
+            <img :src="logoBlueLab" alt="BLUE Lab">
+          </RouterLink>
         </nav>
         
       </div>
@@ -221,6 +225,10 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
 .nav-item:hover { color: var(--icm-blue) !important; }
 .nav-item::after { content: ''; position: absolute; width: 0; height: 3px; bottom: -2px; left: 0; background-color: var(--icm-blue); transition: width 0.3s ease; }
 .nav-item:hover::after { width: 100%; }
+/* BLUE Lab: només el logo (blanc, sense fons), més petit que el del SIO */
+.nav-bluelab { display: flex; align-items: center; line-height: 0; }
+.nav-bluelab img { height: 36px; width: auto; filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.6)); transition: transform 0.3s; }
+.nav-bluelab:hover img { transform: scale(1.08); }
 
 .main-content { margin-top: 0; }
 /* A la portada la pàgina ocupa com a mínim tota la pantalla: les fitxes creixen fins al peu
@@ -269,6 +277,7 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
   .logo-pequeno { height: min(22px, 5.6vw); flex-shrink: 0; }
   .nav-menu { flex-wrap: wrap; justify-content: center; gap: 12px; }
   .nav-item { font-size: 12px; }
+  .nav-bluelab img { height: 24px; }
   .contacto-unacolumna { padding: 0 10px; }
   .top-item { padding: 0 8px; font-size: 10px; }
   .idiomas-container { gap: 4px; }

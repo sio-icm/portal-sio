@@ -1,4 +1,6 @@
 <script setup>
+// enPortada: la pàgina es mostra dins de la portada (sota el carrusel)
+defineProps({ enPortada: { type: Boolean, default: false } })
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 const fondoInstrumentacion = '/instrumentacion.webp'
@@ -31,7 +33,7 @@ const cargar = async () => {
   } finally {
     cargando.value = false
   }
-  destacadas.value = todasPublicas.filter(n => n.fecha.startsWith(String(anio.value))).slice(0, 6)
+  destacadas.value = (Array.isArray(todasPublicas) ? todasPublicas : []).filter(n => n.fecha.startsWith(String(anio.value))).slice(0, 6)
 }
 const elegirAnio = (a) => { anio.value = a; cargar() }
 
@@ -46,8 +48,8 @@ onMounted(async () => {
 // Tarjetas de cifras: solo las que tienen valor
 const metricas = computed(() => {
   const d = datos.value
-  if (!d) return []
-  const h = d.horas_sin_proyecto
+  if (!d || Array.isArray(d)) return []
+  const h = d.horas_sin_proyecto || {}
   return [
     { clave: 'actividades', valor: d.actividades },
     { clave: 'proyectos', valor: d.proyectos },
@@ -84,17 +86,17 @@ const backgroundStyle = computed(() => `linear-gradient(rgba(1, 33, 105, 0.65), 
 </script>
 
 <template>
-  <div class="memoria-page">
-    <div class="fondo-cabecera" :style="{ backgroundImage: backgroundStyle }"></div>
+  <div class="memoria-page" :class="{ 'en-portada': enPortada }">
+    <div v-if="!enPortada" class="fondo-cabecera" :style="{ backgroundImage: backgroundStyle }"></div>
 
     <div class="contenedor-ancho contenido-pagina">
-      <h1 class="titulo-seccion">{{ $t('memoria.titulo') }}</h1>
+      <component :is="enPortada ? 'h2' : 'h1'" class="titulo-seccion">{{ $t('memoria.titulo') }}</component>
       <p class="subtitulo">{{ $t('memoria.subtitulo') }}</p>
 
       <div class="bloque-blanco">
         <div class="cabecera-bloque">
           <h2>{{ $t('memoria.resumen', { anio }) }}</h2>
-          <div v-if="datos && datos.anios.length > 1" class="anios" role="group" :aria-label="$t('memoria.elegirAnio')">
+          <div v-if="datos?.anios?.length > 1" class="anios" role="group" :aria-label="$t('memoria.elegirAnio')">
             <button v-for="a in datos.anios" :key="a" type="button" :class="{ activo: a === anio }" :aria-pressed="a === anio" @click="elegirAnio(a)">{{ a }}</button>
           </div>
         </div>
@@ -153,6 +155,13 @@ const backgroundStyle = computed(() => `linear-gradient(rgba(1, 33, 105, 0.65), 
 </template>
 
 <style scoped>
+
+/* A la portada (en-portada): sense foto de capçalera, títol en blau i menys marge */
+.memoria-page.en-portada { min-height: 0; padding-bottom: 50px; }
+.memoria-page.en-portada .titulo-seccion { color: #012169; font-size: 1.9rem; }
+.memoria-page.en-portada .subtitulo { color: #555; margin-bottom: 25px; }
+.memoria-page.en-portada .contenido-pagina { padding-top: 50px; }
+@media (max-width: 768px) { .memoria-page.en-portada .contenido-pagina { padding-top: 30px; } .memoria-page.en-portada .titulo-seccion { font-size: 1.5rem; } }
 .memoria-page { position: relative; min-height: 100vh; padding-bottom: 80px; background-color: #f4f7f9; }
 .fondo-cabecera { position: absolute; top: 0; left: 0; width: 100%; height: 550px; background-size: cover; background-position: center; z-index: 0; }
 .contenido-pagina { position: relative; z-index: 10; padding-top: 120px; }

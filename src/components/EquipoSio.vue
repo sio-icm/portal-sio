@@ -1,4 +1,6 @@
 <script setup>
+// enPortada: la pàgina es mostra dins de la portada (sota el carrusel)
+defineProps({ enPortada: { type: Boolean, default: false } })
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
@@ -45,11 +47,11 @@ const equipo = computed(() => {
 </script>
 
 <template>
-  <div class="equipo-page">
-    <div class="fondo-equipo" :style="{ backgroundImage: backgroundStyle }"></div>
+  <div class="equipo-page" :class="{ 'en-portada': enPortada }">
+    <div v-if="!enPortada" class="fondo-equipo" :style="{ backgroundImage: backgroundStyle }"></div>
     
     <div class="contenedor-ancho contenido-equipo">
-      <h1 class="titulo-seccion">{{ $t('equipo.titulo') }}</h1>
+      <component :is="enPortada ? 'h2' : 'h1'" class="titulo-seccion">{{ $t('equipo.titulo') }}</component>
       <p class="subtitulo">{{ $t('equipo.subtitulo') }}</p>
 
       <div class="grid-personal">
@@ -77,6 +79,13 @@ const equipo = computed(() => {
 </template>
 
 <style scoped>
+
+/* A la portada (en-portada): sense foto de capçalera, títol en blau i menys marge */
+.equipo-page.en-portada { min-height: 0; padding-bottom: 50px; }
+.equipo-page.en-portada .titulo-seccion { color: #012169; font-size: 1.9rem; }
+.equipo-page.en-portada .subtitulo { color: #555; margin-bottom: 25px; }
+.equipo-page.en-portada .contenido-equipo { padding-top: 50px; }
+@media (max-width: 768px) { .equipo-page.en-portada .contenido-equipo { padding-top: 30px; } .equipo-page.en-portada .titulo-seccion { font-size: 1.5rem; } }
 .correo { display: inline-block; margin: -4px 0 12px; color: #0086c0; font-size: 0.9rem; text-decoration: none; word-break: break-all; }
 .correo:hover { text-decoration: underline; }
 .equipo-page { position: relative; min-height: 100vh; padding-bottom: 80px; background-color: #f4f7f9; }

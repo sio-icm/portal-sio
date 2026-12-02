@@ -671,6 +671,7 @@ export default {
         alt: "El robot caminante SILVER2 sobre el fondo marino",
         fotos: ["BlueBoat, el vehículo de superficie para pruebas costeras", "SEABOTS, vehículo de superficie para estudios costeros", "DataXplorer, vehículo autónomo para campañas de más de un mes en alta mar", "Anclaje bentónico (lander) instalado en el fondo marino"],
         videoLocal: "Vídeo: pruebas de los BlueBoats de BLUE Lab",
+        videoTexto: "Pruebas de un BlueBoat frente al Port Olímpic de Barcelona: Pedro Agúndez, Korneel Somers y nuestro capitán, Brian Nicolás, siguen su navegación y controlan la misión con el portátil.",
         enlace: "Más información de BLUE Lab"
       },
       {
