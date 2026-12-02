@@ -38,6 +38,7 @@ export default {
   inicio: {
     titulo: 'Oceanographic Engineering Service (SIO) · ICM-CSIC',
     boia: {
+      moure: "Drag to move the window",
       directe: "Live",
       titulo: "Somorrostro buoy",
       veureGran: "View full size",

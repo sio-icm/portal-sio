@@ -38,6 +38,7 @@ export default {
   inicio: {
     titulo: "Servei d'Enginyeria Oceanogràfica (SIO) · ICM-CSIC",
     boia: {
+      moure: "Arrossega per moure la finestra",
       directe: "En directe",
       titulo: "Boia del Somorrostro",
       veureGran: "Veure-la en gran",
