@@ -127,10 +127,14 @@ const backgroundStyle = computed(() => {
 
 /* A la portada (en-portada): sense foto de capçalera, títol en blau i menys marge */
 .noticias-page.en-portada { min-height: 0; padding-bottom: 50px; }
-.noticias-page.en-portada .titulo-seccion { color: #012169; font-size: 1.9rem; }
-.noticias-page.en-portada .subtitulo { color: #555; margin-bottom: 25px; }
+/* Títol centrat, amb la lletra del logo de BLUE Lab i sense la ratlla verda; els colors els posa la portada */
+.noticias-page.en-portada { background: transparent; }
+.noticias-page.en-portada .titulo-seccion { display: block; text-align: center; font-family: 'Figtree', 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 2.4rem; letter-spacing: 0.5px; color: var(--portada-titulo, #012169); padding-bottom: 0; margin-bottom: 10px; }
+.noticias-page.en-portada .titulo-seccion { border-bottom: none; }
+.noticias-page.en-portada .titulo-seccion::after { display: none; }
+.noticias-page.en-portada .subtitulo { text-align: center; margin: 0 auto 35px; color: var(--portada-subtitulo, #555); }
 .noticias-page.en-portada .contenido-noticias { padding-top: 50px; }
-@media (max-width: 768px) { .noticias-page.en-portada .contenido-noticias { padding-top: 30px; } .noticias-page.en-portada .titulo-seccion { font-size: 1.5rem; } }
+@media (max-width: 768px) { .noticias-page.en-portada .contenido-noticias { padding-top: 30px; } .noticias-page.en-portada .titulo-seccion { font-size: 1.8rem; } }
 .noticias-page { position: relative; min-height: 100vh; padding-bottom: 80px; background-color: #f4f7f9; }
 .fondo-noticias { position: absolute; top: 0; left: 0; width: 100%; height: 550px; background-image: linear-gradient(rgba(1, 33, 105, 0.65), rgba(1, 33, 105, 0.85)), url('/instrumentacion.webp'); background-size: cover; background-position: center; z-index: 0; }
 .contenido-noticias { position: relative; z-index: 10; padding-top: 120px; }

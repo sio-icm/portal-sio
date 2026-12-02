@@ -10,9 +10,9 @@ import EquipoSio from './EquipoSio.vue'
     <h1 class="solo-lectores">{{ $t('inicio.titulo') }}</h1>
     <CarruselComponente />
     <!-- Sota el carrusel, desplaçant-se cap avall: les mateixes pàgines de Notícies, Memòria i Equip -->
-    <section id="noticias" class="seccion-portada"><NoticiasSio en-portada /></section>
-    <section id="memoria" class="seccion-portada alterna"><MemoriaAnual en-portada /></section>
-    <section id="equipo" class="seccion-portada"><EquipoSio en-portada /></section>
+    <section id="noticias" class="seccion-portada fosca"><NoticiasSio en-portada /></section>
+    <section id="equipo" class="seccion-portada clara"><EquipoSio en-portada /></section>
+    <section id="memoria" class="seccion-portada mitjana"><MemoriaAnual en-portada /></section>
   </div>
 </template>
 
@@ -20,6 +20,8 @@ import EquipoSio from './EquipoSio.vue'
 /* Ocupa l'espai que queda fins al peu (vegeu .main-inicio a App.vue) */
 .inicio-container { flex: 1 0 auto; display: flex; flex-direction: column; }
 .seccion-portada { scroll-margin-top: 20px; }
-/* Fons alternats perquè es vegi on comença cada part */
-.seccion-portada.alterna :deep(.en-portada) { background-color: #fff; }
+/* Fons blaus, que continuen el blau del carrusel; cada part d'un to diferent */
+.seccion-portada.fosca { background: linear-gradient(180deg, #2c4884 0%, #0d2b6b 55%, #012169 100%); --portada-titulo: #fff; --portada-subtitulo: #c9d6ea; }
+.seccion-portada.clara { background: linear-gradient(180deg, #dbe8f5 0%, #eef4fa 100%); --portada-titulo: #012169; --portada-subtitulo: #3d5274; }
+.seccion-portada.mitjana { background: linear-gradient(180deg, #0a5a96 0%, #0b3f7c 100%); --portada-titulo: #fff; --portada-subtitulo: #d3e3f3; }
 </style>
