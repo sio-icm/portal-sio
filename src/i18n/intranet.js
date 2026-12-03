@@ -419,6 +419,12 @@ export default {
 
   // Diari d'activitat
   diario: {
+    participants: { ca: 'Qui hi ha participat:', es: 'Quién ha participado:', en: 'Who took part:' },
+    afegirPersona: { ca: 'Afegir una persona', es: 'Añadir una persona', en: 'Add a person' },
+    totEquipNom: { ca: "Tot l'equip", es: 'Todo el equipo', en: 'Whole team' },
+    totEquip: { ca: "tot l'equip", es: 'todo el equipo', en: 'whole team' },
+    amb: { ca: 'amb {noms}', es: 'con {noms}', en: 'with {noms}' },
+    treure: { ca: 'Treure {nom}', es: 'Quitar {nom}', en: 'Remove {nom}' },
     titulo: { ca: "📓 Diari d'activitat", es: '📓 Diario de actividad', en: '📓 Activity log' },
     vista: { ca: 'Vista', es: 'Vista', en: 'View' },
     calendario: { ca: '📅 Calendari', es: '📅 Calendario', en: '📅 Calendar' },
@@ -1136,6 +1142,7 @@ export default {
     quien: { ca: 'Qui', es: 'Quién', en: 'Who' },
     responsable: { ca: 'Responsable del SIO', es: 'Responsable del SIO', en: 'SIO contact' },
     afegirPersona: { ca: 'Afegir una altra persona', es: 'Añadir otra persona', en: 'Add another person' },
+    afegirTothom: { ca: "Tot l'equip", es: 'Todo el equipo', en: 'Whole team' },
     treurePersona: { ca: 'Treure {nom}', es: 'Quitar a {nom}', en: 'Remove {nom}' },
     sinResponsable: { ca: '— Sense responsable —', es: '— Sin responsable —', en: '— No SIO contact —' },
     eligePersona: { ca: 'Tria la persona', es: 'Elige la persona', en: 'Choose the person' },

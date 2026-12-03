@@ -21,7 +21,33 @@ const cargando = ref(true)
 const error = ref('')
 
 const filtros = ref({ desde: '', hasta: '', proyecto: '', tipo: '', autor: '' })
-const notaVacia = () => ({ id: null, fecha: hoyIso(), titulo: '', tipo: 'altres', proyecto_id: '', visibilidad: 'interna', texto: '', horas: '', para: '' })
+const notaVacia = () => ({ id: null, fecha: hoyIso(), titulo: '', tipo: 'altres', proyecto_id: '', visibilidad: 'interna', texto: '', horas: '', para: '', participantes: [] })
+
+// Participants: altres persones que hi han treballat, o tot l'equip («*»)
+const persones = ref([])
+const carregarPersones = async () => {
+  try { const r = await fetch('/api/notas/personas'); if (r.ok) persones.value = await r.json() } catch { /* sense llista */ }
+}
+const totEquip = computed(() => formulario.value?.participantes.includes('*'))
+const personesPerAfegir = computed(() => {
+  const f = formulario.value
+  if (!f || totEquip.value) return []
+  return persones.value.filter(p => p.nombre !== props.sesion.nombre && !f.participantes.includes(p.nombre))
+})
+const afegirParticipant = (e) => {
+  const nom = e.target.value
+  if (nom && !formulario.value.participantes.includes(nom)) formulario.value.participantes.push(nom)
+  e.target.value = ''
+}
+const treureParticipant = (nom) => { formulario.value.participantes = formulario.value.participantes.filter(x => x !== nom) }
+const posarTotEquip = () => { formulario.value.participantes = ['*'] }
+// Text dels participants d'una nota: «amb Nina, Brian» o «tot l'equip»
+const textParticipants = (nota) => {
+  const p = nota.participantes || []
+  if (!p.length) return ''
+  return p.includes('*') ? t('intranet.diario.totEquip') : t('intranet.diario.amb', { noms: p.join(', ') })
+}
+const hiParticipa = (nota, nom) => nota.autor === nom || (nota.participantes || []).includes(nom) || (nota.participantes || []).includes('*')
 const formulario = ref(null) // null = cerrado; si no, la nota que se está escribiendo
 const guardando = ref(false)
 const errorFormulario = ref('')
@@ -37,7 +63,7 @@ const opcionsEditor = [
 // «Per a»: els que ja s'han fet servir, per no haver-los d'escriure cada vegada
 const destinatarios = computed(() => [...new Set(notas.value.map(n => n.para).filter(Boolean))].sort((a, b) => a.localeCompare(b)))
 
-const autores = computed(() => [...new Set(notas.value.map(n => n.autor))].sort())
+const autores = computed(() => [...new Set(notas.value.flatMap(n => [n.autor, ...(n.participantes || []).filter(p => p !== '*')]))].sort())
 
 // Filtros de proyecto, tipo y autor (sirven para las dos vistas)
 const cumpleFiltros = (n) => {
@@ -45,7 +71,7 @@ const cumpleFiltros = (n) => {
   if (f.proyecto === 'ninguno' && n.proyecto_id !== null) return false
   if (f.proyecto && f.proyecto !== 'ninguno' && String(n.proyecto_id) !== f.proyecto) return false
   if (f.tipo && n.tipo !== f.tipo) return false
-  if (f.autor && n.autor !== f.autor) return false
+  if (f.autor && !hiParticipa(n, f.autor)) return false
   return true
 }
 
@@ -145,7 +171,7 @@ const cargar = async () => {
   }
 }
 
-onMounted(cargar)
+onMounted(() => { cargar(); carregarPersones() })
 
 const nuevaNota = (fecha) => {
   errorFormulario.value = ''
@@ -159,7 +185,8 @@ const editarNota = (nota) => {
   formulario.value = {
     id: nota.id, fecha: nota.fecha, titulo: nota.titulo, tipo: nota.tipo,
     proyecto_id: nota.proyecto_id === null ? '' : String(nota.proyecto_id),
-    visibilidad: nota.visibilidad, texto: nota.texto, horas: nota.horas || '', para: nota.para || ''
+    visibilidad: nota.visibilidad, texto: nota.texto, horas: nota.horas || '', para: nota.para || '',
+    participantes: [...(nota.participantes || [])]
   }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -291,6 +318,23 @@ const limpiarFiltros = () => { filtros.value = { desde: '', hasta: '', proyecto:
           <datalist id="diari-destinataris"><option v-for="d in destinatarios" :key="d" :value="d"></option></datalist>
         </label>
       </div>
+      <!-- Qui hi ha participat (a més de qui escriu la nota) -->
+      <div class="participants">
+        <span class="titol-participants">{{ $t('intranet.diario.participants') }}</span>
+        <span v-if="totEquip" class="chip-persona equip">👥 {{ $t('intranet.diario.totEquipNom') }}
+          <button type="button" :aria-label="$t('intranet.diario.treure', { nom: $t('intranet.diario.totEquipNom') })" @click="formulario.participantes = []">✕</button>
+        </span>
+        <span v-for="nom in formulario.participantes.filter(x => x !== '*')" :key="nom" class="chip-persona">{{ nom }}
+          <button type="button" :aria-label="$t('intranet.diario.treure', { nom })" @click="treureParticipant(nom)">✕</button>
+        </span>
+        <template v-if="!totEquip">
+          <select v-if="personesPerAfegir.length" class="afegir-persona" @change="afegirParticipant">
+            <option value="">＋ {{ $t('intranet.diario.afegirPersona') }}</option>
+            <option v-for="p in personesPerAfegir" :key="p.id" :value="p.nombre">{{ p.nombre }}</option>
+          </select>
+          <button type="button" class="boto-equip" @click="posarTotEquip">👥 {{ $t('intranet.diario.totEquipNom') }}</button>
+        </template>
+      </div>
       <p v-if="!formulario.proyecto_id && !formulario.horas" class="nota-ayuda">{{ $t('intranet.diario.consejoHoras') }}</p>
       <div class="fila">
         <label>{{ $t('intranet.diario.visibilidad') }}
@@ -388,7 +432,7 @@ const limpiarFiltros = () => { filtros.value = { desde: '', hasta: '', proyecto:
         <div v-for="nota in notasVentana" :key="nota.id" class="nota-ventana" :style="{ borderLeftColor: tipoNota(nota.tipo).color }">
           <div class="nota-cabecera">
             <span class="etiqueta" :style="{ background: tipoNota(nota.tipo).color }">{{ tipoNota(nota.tipo).etiqueta }}</span>
-            <span class="autor">{{ nota.autor }}</span>
+            <span class="autor">{{ nota.autor }}<template v-if="textParticipants(nota)"> · {{ textParticipants(nota) }}</template></span>
           </div>
           <h4>{{ nota.titulo }}</h4>
           <p class="proyecto">{{ nota.proyecto_titulo || $t('intranet.diario.sinProyecto') }}
@@ -415,7 +459,7 @@ const limpiarFiltros = () => { filtros.value = { desde: '', hasta: '', proyecto:
         <span class="etiqueta" :style="{ background: tipoNota(nota.tipo).color }">{{ tipoNota(nota.tipo).etiqueta }}</span>
         <span v-if="nota.visibilidad === 'publica' && nota.publicada" class="etiqueta publica">{{ $t('intranet.diario.publicada') }}</span>
         <span v-else-if="nota.visibilidad === 'publica'" class="etiqueta pendiente">{{ $t('intranet.diario.pendiente') }}</span>
-        <span class="autor">{{ nota.autor }}</span>
+        <span class="autor">{{ nota.autor }}<template v-if="textParticipants(nota)"> · {{ textParticipants(nota) }}</template></span>
       </div>
       <h4>{{ nota.titulo }}</h4>
       <p class="proyecto">{{ nota.proyecto_titulo || $t('intranet.diario.sinProyecto') }}
@@ -511,6 +555,15 @@ input, select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font: 
 label.btn-mini { display: inline-block; font-weight: normal; color: inherit; }
 label.btn-mini.ocupado { opacity: 0.6; cursor: wait; }
 .autor { margin-left: auto; color: #666; }
+.participants { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
+.titol-participants { font-size: 0.85rem; font-weight: bold; color: #333; margin-right: 4px; }
+.chip-persona { display: inline-flex; align-items: center; gap: 4px; background: #e8f1fb; color: #012169; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 0.82rem; font-weight: bold; }
+.chip-persona.equip { background: #dff3e6; color: #1e6b34; }
+.chip-persona button { border: none; background: none; color: #5d6b82; cursor: pointer; font-size: 0.75rem; padding: 2px 5px; border-radius: 50%; }
+.chip-persona button:hover { background: #cfe0f3; color: #012169; }
+.afegir-persona { font-size: 0.82rem; padding: 3px 6px; color: #0086c0; border: 1px dashed #9fc3e3; background: #f7fbff; border-radius: 4px; }
+.boto-equip { font-size: 0.82rem; padding: 3px 10px; border: 1px dashed #8ccaa0; background: #f4fbf6; color: #1e6b34; border-radius: 12px; cursor: pointer; }
+.boto-equip:hover { background: #dff3e6; }
 .horas { color: #555; font-weight: normal; }
 .nota h4 { margin: 8px 0 2px; color: #222; }
 .proyecto { margin: 0 0 8px; font-size: 0.85rem; color: #0086c0; }

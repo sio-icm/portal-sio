@@ -276,6 +276,8 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
   .logos-grupo { display: flex; flex-direction: row; align-items: center; gap: 6px; }
   .logo-pequeno { height: min(22px, 5.6vw); flex-shrink: 0; }
   .nav-menu { flex-wrap: wrap; justify-content: center; gap: 12px; }
+  /* Al mòbil, una línia fina separa els logos dels botons del menú (com el separador dels logos a l'ordinador) */
+  .nav-menu { align-self: stretch; margin: 0 6%; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.35); }
   .nav-item { font-size: 12px; }
   .nav-bluelab img { height: 24px; }
   .contacto-unacolumna { padding: 0 10px; }

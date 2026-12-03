@@ -680,7 +680,8 @@ def crear_tablas():
     if 'publicada_por' not in columnas:
         conexion.execute('ALTER TABLE notas ADD COLUMN publicada_por TEXT')
     # Temps dedicat (interval d'hores) i per a qui és la feina (p. ex. Comunicació)
-    for columna in ('horas', 'para'):
+    # Qui hi ha participat, a més de qui l'escriu: llista JSON de noms, o ["*"] = tot l'equip
+    for columna in ('horas', 'para', 'participantes'):
         if columna not in columnas:
             try:
                 conexion.execute(f'ALTER TABLE notas ADD COLUMN {columna} TEXT')
@@ -738,14 +739,31 @@ def validar_nota(datos):
 
 
 def extras_nota(datos):
-    """Temps dedicat i «per a» (opcionals). Retorna ((horas, para), error)."""
+    """Temps dedicat, «per a» i participants (opcionals). Retorna ((horas, para, participantes), error)."""
     horas = datos.get('horas') or None
     para = str(datos.get('para') or '').strip() or None
     if horas is not None and horas not in INTERVALOS_HORAS:
         return None, "Tiempo dedicado no válido"
     if para is not None and len(para) > 100:
         return None, "«Para» es demasiado largo (máximo 100 caracteres)"
-    return (horas, para), None
+    participantes = datos.get('participantes') or []
+    if not isinstance(participantes, list) or len(participantes) > 60:
+        return None, "Persona no válida"
+    noms = []
+    for p in participantes:
+        p = str(p or '').strip()[:100]
+        if p and p not in noms:
+            noms.append(p)
+    if '*' in noms:
+        noms = ['*']   # tot l'equip
+    return (horas, para, json_lib.dumps(noms, ensure_ascii=False) if noms else None), None
+
+
+def participantes_nota(nota):
+    try:
+        return json_lib.loads(nota.get('participantes') or '[]')
+    except ValueError:
+        return []
 
 
 def puede_editar(nota):
@@ -775,8 +793,8 @@ def gestionar_notas():
             condiciones.append('n.tipo = ?')
             valores.append(request.args['tipo'])
         if request.args.get('autor'):
-            condiciones.append('n.autor = ?')
-            valores.append(request.args['autor'])
+            condiciones.append("(n.autor = ? OR n.participantes LIKE ? OR n.participantes = '[\"*\"]')")
+            valores += [request.args['autor'], '%' + json_lib.dumps(request.args['autor'], ensure_ascii=False) + '%']
         donde = ('WHERE ' + ' AND '.join(condiciones)) if condiciones else ''
         conexion = conectar_bd()
         filas = conexion.execute(
@@ -785,6 +803,8 @@ def gestionar_notas():
             f'{donde} ORDER BY n.fecha DESC, n.id DESC', valores).fetchall()
         notas = con_fotos(conexion, [dict(f) for f in filas])
         conexion.close()
+        for n in notas:
+            n['participantes'] = participantes_nota(n)
         return jsonify(notas)
 
     datos = request.get_json(silent=True) or {}
@@ -795,13 +815,23 @@ def gestionar_notas():
         return jsonify({"error": error}), 400
     conexion = conectar_bd()
     cursor = conexion.execute(
-        'INSERT INTO notas (fecha, titulo, texto, tipo, visibilidad, proyecto_id, horas, para, usuario_id, autor) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO notas (fecha, titulo, texto, tipo, visibilidad, proyecto_id, horas, para, participantes, usuario_id, autor) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         valores + extras + (session.get('usuario_id'), session.get('nombre') or ADMIN_USER))
     conexion.commit()
     nuevo_id = cursor.lastrowid
     conexion.close()
     return jsonify({"id": nuevo_id}), 201
+
+
+@app.route('/api/notas/personas')
+@requiere_login
+def personas_notas():
+    """Gent que es pot afegir com a participant d'una nota (usuaris actius)."""
+    conexion = conectar_bd()
+    filas = conexion.execute('SELECT id, nombre, plantilla FROM usuarios WHERE activo = 1 ORDER BY nombre').fetchall()
+    conexion.close()
+    return jsonify([dict(f) for f in filas])
 
 
 @app.route('/api/notas/<int:id>', methods=['PUT', 'DELETE'])
@@ -837,7 +867,7 @@ def modificar_nota(id):
     publicada = nota['publicada'] and valores[4] == 'publica' and session.get('es_admin')
     conexion.execute(
         'UPDATE notas SET fecha = ?, titulo = ?, texto = ?, tipo = ?, visibilidad = ?, proyecto_id = ?, '
-        "horas = ?, para = ?, publicada = ?, actualizado = datetime('now') WHERE id = ?",
+        "horas = ?, para = ?, participantes = ?, publicada = ?, actualizado = datetime('now') WHERE id = ?",
         valores + extras + (1 if publicada else 0, id))
     conexion.commit()
     conexion.close()

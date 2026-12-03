@@ -216,6 +216,7 @@ const afegirPersona = (e) => {
   if (id && !formulario.value.altres_usuarios.includes(id)) formulario.value.altres_usuarios.push(id)
   e.target.value = ''
 }
+const afegirTothom = () => { formulario.value.altres_usuarios.push(...personesPerAfegir.value.map(u => u.id)) }
 const treurePersona = (id) => { formulario.value.altres_usuarios = formulario.value.altres_usuarios.filter(x => x !== id) }
 const permiteEquipo = computed(() => formulario.value?.clase === 'reserva' || ['reunio', 'altres'].includes(formulario.value?.tipo))
 
@@ -385,6 +386,7 @@ const treureFestiu = async (f) => {
               <option value="">＋ {{ $t('intranet.calendario.afegirPersona') }}</option>
               <option v-for="u in personesPerAfegir" :key="u.id" :value="u.id">{{ u.nombre }}</option>
             </select>
+            <button v-if="personesPerAfegir.length > 1" type="button" class="boto-equip" @click="afegirTothom">👥 {{ $t('intranet.calendario.afegirTothom') }}</button>
           </span>
         </label>
         <label>{{ $t('intranet.calendario.desde') }} <input type="date" v-model="formulario.inicio" required></label>
@@ -494,6 +496,8 @@ h3 { margin: 0 0 10px; color: #012169; }
 .chip-persona { display: inline-flex; align-items: center; gap: 4px; background: #e8f1fb; color: #012169; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 0.82rem; font-weight: bold; }
 .chip-persona button { border: none; background: none; color: #5d6b82; cursor: pointer; font-size: 0.75rem; padding: 2px 5px; border-radius: 50%; }
 .chip-persona button:hover { background: #cfe0f3; color: #012169; }
+.boto-equip { font-size: 0.82rem; padding: 3px 10px; border: 1px dashed #8ccaa0; background: #f4fbf6; color: #1e6b34; border-radius: 12px; cursor: pointer; }
+.boto-equip:hover { background: #dff3e6; }
 .afegir-persona { font-size: 0.82rem; padding: 3px 6px; color: #0086c0; border: 1px dashed #9fc3e3; background: #f7fbff; }
 .fila { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: bold; color: #444; }
