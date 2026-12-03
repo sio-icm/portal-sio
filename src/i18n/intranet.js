@@ -1143,6 +1143,7 @@ export default {
     quien: { ca: 'Qui', es: 'Quién', en: 'Who' },
     responsable: { ca: 'Responsable del SIO', es: 'Responsable del SIO', en: 'SIO contact' },
     afegirPersona: { ca: 'Afegir una altra persona', es: 'Añadir otra persona', en: 'Add another person' },
+    nomesDia: { ca: 'Canviar només el {dia} (els altres dies queden igual)', es: 'Cambiar solo el {dia} (los demás días quedan igual)', en: 'Change only {dia} (the other days stay as they are)' },
     afegirTothom: { ca: "Tot l'equip", es: 'Todo el equipo', en: 'Whole team' },
     treurePersona: { ca: 'Treure {nom}', es: 'Quitar a {nom}', en: 'Remove {nom}' },
     sinResponsable: { ca: '— Sense responsable —', es: '— Sin responsable —', en: '— No SIO contact —' },

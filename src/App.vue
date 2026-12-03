@@ -268,18 +268,20 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
 
 @media (max-width: 768px) {
   /* Capçalera més compacta però amb els logos més grans (s'ajusten a l'amplada: també caben en mòbils de 360 px) */
-  .header-transparente { padding: 12px 0; }
-  .header-inner { flex-direction: column; gap: 10px; }
+  /* Ha de cabre abans que comenci la foto del carrusel (uns 100px sota la barra de dalt) */
+  .header-transparente { padding: 6px 0; }
+  .header-inner { flex-direction: column; gap: 6px; }
   .header-left { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; width: 100%; }
   .divider { display: none; }
-  .logo-principal { height: min(42px, 10.5vw); flex-shrink: 0; }
+  .logo-principal { height: min(37px, 9.4vw); flex-shrink: 0; }
   .logos-grupo { display: flex; flex-direction: row; align-items: center; gap: 6px; }
-  .logo-pequeno { height: min(22px, 5.6vw); flex-shrink: 0; }
+  .logo-pequeno { height: min(21px, 5.3vw); flex-shrink: 0; }
   .nav-menu { flex-wrap: wrap; justify-content: center; gap: 12px; }
   /* Al mòbil, una línia fina separa els logos dels botons del menú (com el separador dels logos a l'ordinador) */
-  .nav-menu { align-self: stretch; margin: 0 6%; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.35); }
+  .nav-menu { align-self: stretch; margin: 0 6%; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.35); }
   .nav-item { font-size: 12px; }
-  .nav-bluelab img { height: 24px; }
+  .nav-bluelab img { height: 32px; }
+  .nav-bluelab { margin-bottom: 0; }
   .contacto-unacolumna { padding: 0 10px; }
   .top-item { padding: 0 8px; font-size: 10px; }
   .idiomas-container { gap: 4px; }

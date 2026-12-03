@@ -5,7 +5,7 @@ import { traducirError } from '../i18n'
 import { peticionIntranet, hoyIso } from '../utils/diario'
 import {
   TIPOS_CALENDARIO, tipoCalendario, RECURSOS, recurso, nombreReserva, ICONOS_AVISO,
-  aIso, deIso, fechaLarga, rangoTexto, horario, resumenDia, nombreCorto, textoAviso, agruparEntradas
+  aIso, deIso, sumarDias, fechaLarga, rangoTexto, horario, resumenDia, nombreCorto, textoAviso, agruparEntradas
 } from '../utils/calendario'
 import DetalleDia from './DetalleDia.vue'
 
@@ -195,6 +195,33 @@ const nuevaReserva = () => {
   errorFormulario.value = ''
   formulario.value = { clase: 'reserva', id: null, recurso: 'pelagia', instrumento_id: '', usuario_id: datos.value.equipo.some(u => u.plantilla && u.id === props.sesion.usuario_id) ? props.sesion.usuario_id : '', para: miNombre.value, inicio: diaSeleccionado.value, fin: diaSeleccionado.value, proposito: '' }
 }
+// El dia des d'on s'edita una entrada de diversos dies (per poder-ne canviar només aquell)
+const diaDins = (x) => (x.inicio < x.fin && x.inicio <= diaSeleccionado.value && diaSeleccionado.value <= x.fin) ? diaSeleccionado.value : null
+
+// «Canviar només aquest dia»: cada entrada original es parteix (els dies d'abans i els de després queden
+// com estaven) i per a aquell dia es crea l'entrada nova amb el que hi ha al formulari
+const guardarNomesDia = async (f) => {
+  const dia = f.dia
+  const camps = (e) => ({ tipo: e.tipo, usuario_id: e.usuario_id, hora_inicio: e.hora_inicio || '', hora_fin: e.hora_fin || '', nota: e.nota || '', proyecto_id: e.proyecto_id ?? '' })
+  const peticions = []
+  for (const e of f.originals) {
+    if (e.inicio < dia) peticions.push(api(`/api/calendario/entradas/${e.id}`, json('PUT', { ...camps(e), inicio: e.inicio, fin: sumarDias(dia, -1) })))
+    else peticions.push(api(`/api/calendario/entradas/${e.id}`, { method: 'DELETE' }))
+    if (e.fin > dia) peticions.push(api('/api/calendario/entradas', json('POST', { ...camps(e), inicio: sumarDias(dia, 1), fin: e.fin })))
+  }
+  const triats = f.usuario_id === '' ? [null] : [f.usuario_id, ...(f.altres_usuarios || [])]
+  peticions.push(api('/api/calendario/entradas', json('POST', { tipo: f.tipo, inicio: dia, fin: dia, hora_inicio: f.hora_inicio, hora_fin: f.hora_fin,
+    nota: f.nota, proyecto_id: f.proyecto_id, usuario_id: triats[0], altres_usuarios: triats.slice(1) })))
+  const respostes = await Promise.all(peticions)
+  const dolenta = respostes.find(r => !r.ok)
+  if (dolenta) {
+    const d = await dolenta.json().catch(() => ({}))
+    errorFormulario.value = traducirError(d.error) || t('intranet.comun.noGuardado')
+    return false
+  }
+  return true
+}
+
 const editar = (clase, x) => {
   errorFormulario.value = ''
   // Una entrada de diverses persones: s'editen totes alhora
@@ -202,12 +229,14 @@ const editar = (clase, x) => {
     const [primera, ...resta] = x.personas
     formulario.value = { clase, id: primera.entrada.id, tipo: x.tipo, usuario_id: primera.id, altres_usuarios: resta.map(p => p.id),
       inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '',
-      grupo: x.personas.map(p => ({ usuario_id: p.id, entrada_id: p.entrada.id })) }
+      grupo: x.personas.map(p => ({ usuario_id: p.id, entrada_id: p.entrada.id })),
+      originals: x.personas.map(p => p.entrada), dia: diaDins(x), nomesDia: false }
     window.scrollTo({ top: 0, behavior: 'smooth' })
     return
   }
   formulario.value = clase === 'entrada'
-    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '' }
+    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '',
+        originals: [x], dia: diaDins(x), nomesDia: false }
     : { clase, id: x.id, recurso: x.recurso, instrumento_id: x.instrumento_id ?? '', usuario_id: x.usuario_id ?? '', para: quienReserva(x), inicio: x.inicio, fin: x.fin, proposito: x.proposito }
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -273,11 +302,12 @@ const borrarGrupo = async (x) => {
 const guardar = async () => {
   const f = formulario.value
   if (f.fin < f.inicio) f.fin = f.inicio
-  if (f.clase === 'entrada' && f.grupo) {
+  if (f.clase === 'entrada' && (f.grupo || (f.nomesDia && f.dia))) {
     guardando.value = true
     errorFormulario.value = ''
     try {
-      if (!(await guardarGrupo(f))) return
+      if (!(await (f.nomesDia && f.dia ? guardarNomesDia(f) : guardarGrupo(f)))) return
+      if (f.nomesDia && f.dia) f.inicio = f.dia
       mensaje.value = t('intranet.calendario.guardadoEntrada')
       diaSeleccionado.value = f.inicio
       formulario.value = null
@@ -455,8 +485,14 @@ const treureFestiu = async (f) => {
             <button v-if="personesPerAfegir.length > 1" type="button" class="boto-equip" @click="afegirTothom">👥 {{ $t('intranet.calendario.afegirTothom') }}</button>
           </span>
         </label>
-        <label>{{ $t('intranet.calendario.desde') }} <input type="date" v-model="formulario.inicio" required></label>
-        <label>{{ $t('intranet.calendario.hastaFecha') }} <input type="date" v-model="formulario.fin" :min="formulario.inicio" required></label>
+        <label v-if="formulario.clase === 'entrada' && formulario.dia" class="nomes-dia">
+          <input type="checkbox" v-model="formulario.nomesDia">
+          {{ $t('intranet.calendario.nomesDia', { dia: fechaLarga(formulario.dia) }) }}
+        </label>
+        <template v-if="!(formulario.clase === 'entrada' && formulario.nomesDia)">
+          <label>{{ $t('intranet.calendario.desde') }} <input type="date" v-model="formulario.inicio" required></label>
+          <label>{{ $t('intranet.calendario.hastaFecha') }} <input type="date" v-model="formulario.fin" :min="formulario.inicio" required></label>
+        </template>
       </div>
       <div class="fila">
         <template v-if="formulario.clase === 'entrada'">
@@ -562,6 +598,7 @@ h3 { margin: 0 0 10px; color: #012169; }
 .chip-persona { display: inline-flex; align-items: center; gap: 4px; background: #e8f1fb; color: #012169; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 0.82rem; font-weight: bold; }
 .chip-persona button { border: none; background: none; color: #5d6b82; cursor: pointer; font-size: 0.75rem; padding: 2px 5px; border-radius: 50%; }
 .chip-persona button:hover { background: #cfe0f3; color: #012169; }
+.nomes-dia { flex-direction: row !important; align-items: center; gap: 6px; background: #fff8e6; border: 1px solid #f0d58c; border-radius: 6px; padding: 6px 10px; font-weight: bold; color: #7a4300; }
 .boto-equip { font-size: 0.82rem; padding: 3px 10px; border: 1px dashed #8ccaa0; background: #f4fbf6; color: #1e6b34; border-radius: 12px; cursor: pointer; }
 .boto-equip:hover { background: #dff3e6; }
 .afegir-persona { font-size: 0.82rem; padding: 3px 6px; color: #0086c0; border: 1px dashed #9fc3e3; background: #f7fbff; }
