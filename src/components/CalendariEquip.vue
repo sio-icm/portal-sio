@@ -197,6 +197,15 @@ const nuevaReserva = () => {
 }
 const editar = (clase, x) => {
   errorFormulario.value = ''
+  // Una entrada de diverses persones: s'editen totes alhora
+  if (clase === 'entrada' && x.personas?.length > 1) {
+    const [primera, ...resta] = x.personas
+    formulario.value = { clase, id: primera.entrada.id, tipo: x.tipo, usuario_id: primera.id, altres_usuarios: resta.map(p => p.id),
+      inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '',
+      grupo: x.personas.map(p => ({ usuario_id: p.id, entrada_id: p.entrada.id })) }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
   formulario.value = clase === 'entrada'
     ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '' }
     : { clase, id: x.id, recurso: x.recurso, instrumento_id: x.instrumento_id ?? '', usuario_id: x.usuario_id ?? '', para: quienReserva(x), inicio: x.inicio, fin: x.fin, proposito: x.proposito }
@@ -228,9 +237,57 @@ const afegirTothom = () => { formulario.value.altres_usuarios.push(...personesPe
 const treurePersona = (id) => { formulario.value.altres_usuarios = formulario.value.altres_usuarios.filter(x => x !== id) }
 const permiteEquipo = computed(() => formulario.value?.clase === 'reserva' || ['reunio', 'altres'].includes(formulario.value?.tipo))
 
+// Desar un grup: es canvia l'entrada de cada persona que continua, s'esborra la de qui s'ha tret
+// i es crea la de qui s'ha afegit
+const guardarGrupo = async (f) => {
+  const base = { tipo: f.tipo, inicio: f.inicio, fin: f.fin, hora_inicio: f.hora_inicio, hora_fin: f.hora_fin, nota: f.nota, proyecto_id: f.proyecto_id }
+  const triats = f.usuario_id === '' ? [] : [f.usuario_id, ...f.altres_usuarios]
+  const peticions = []
+  for (const g of f.grupo) {
+    peticions.push(triats.includes(g.usuario_id)
+      ? api(`/api/calendario/entradas/${g.entrada_id}`, json('PUT', { ...base, usuario_id: g.usuario_id }))
+      : api(`/api/calendario/entradas/${g.entrada_id}`, { method: 'DELETE' }))
+  }
+  const nous = f.usuario_id === '' ? [''] : triats.filter(id => !f.grupo.some(g => g.usuario_id === id))
+  if (nous.length) {
+    peticions.push(api('/api/calendario/entradas', json('POST', { ...base, usuario_id: nous[0] === '' ? null : nous[0], altres_usuarios: nous.slice(1) })))
+  }
+  const respostes = await Promise.all(peticions)
+  const dolenta = respostes.find(r => !r.ok)
+  if (dolenta) {
+    const d = await dolenta.json().catch(() => ({}))
+    errorFormulario.value = traducirError(d.error) || t('intranet.comun.noGuardado')
+    return false
+  }
+  return true
+}
+const borrarGrupo = async (x) => {
+  const pregunta = t('intranet.calendario.confirmarBorrarGrup', { tipo: tipoCalendario(x.tipo).etiqueta, noms: x.personas.map(p => p.nombre).join(', '), fechas: rangoTexto(x.inicio, x.fin) })
+  if (!confirm(pregunta)) return
+  const respostes = await Promise.all(x.personas.map(p => api(`/api/calendario/entradas/${p.entrada.id}`, { method: 'DELETE' })))
+  if (respostes.every(r => r.ok)) mensaje.value = t('intranet.comun.borrado')
+  else error.value = t('intranet.comun.noBorrado')
+  await cargar(); emit('cambiado')
+}
+
 const guardar = async () => {
   const f = formulario.value
   if (f.fin < f.inicio) f.fin = f.inicio
+  if (f.clase === 'entrada' && f.grupo) {
+    guardando.value = true
+    errorFormulario.value = ''
+    try {
+      if (!(await guardarGrupo(f))) return
+      mensaje.value = t('intranet.calendario.guardadoEntrada')
+      diaSeleccionado.value = f.inicio
+      formulario.value = null
+      await cargar()
+      emit('cambiado')
+    } finally {
+      guardando.value = false
+    }
+    return
+  }
   guardando.value = true
   errorFormulario.value = ''
   const base = f.clase === 'entrada' ? '/api/calendario/entradas' : '/api/calendario/reservas'
@@ -258,6 +315,7 @@ const guardar = async () => {
 }
 
 const borrar = async (clase, x) => {
+  if (clase === 'entrada' && x.personas?.length > 1) return borrarGrupo(x)
   const fechas = rangoTexto(x.inicio, x.fin)
   const pregunta = clase === 'entrada'
     ? t('intranet.calendario.confirmarBorrarEntrada', { tipo: tipoCalendario(x.tipo).etiqueta, persona: x.persona || t('intranet.comun.todoEquipoMin'), fechas })

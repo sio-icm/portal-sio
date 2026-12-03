@@ -1,17 +1,20 @@
 <script setup>
 import {
   tipoCalendario, recurso, nombreReserva, ICONOS_AVISO,
-  fechaLarga, rangoTexto, horario, nombreCorto, textoAviso
+  fechaLarga, rangoTexto, horario, nombreCorto, textoAviso, agruparEntradas
 } from '../utils/calendario'
+import { computed } from 'vue'
 
 // Detall d'un dia del calendari d'equip: festiu, qui és al centre, avisos, entrades i
 // reserves. Es fa servir a la finestra que s'obre en clicar un dia i a sota del calendari.
-defineProps({
+const props = defineProps({
   detalle: { type: Object, required: true }, // resumenDia(...) de utils/calendario
   equipo: { type: Array, default: () => [] },
   titulo: { type: Boolean, default: true }
 })
 defineEmits(['editar', 'borrar'])
+// Les entrades iguals de diverses persones, en una sola línia amb tots els noms
+const grups = computed(() => agruparEntradas(props.detalle.entradas))
 </script>
 
 <template>
@@ -27,9 +30,14 @@ defineEmits(['editar', 'borrar'])
 
     <p v-if="!detalle.entradas.length && !detalle.reservas.length" class="vacio">{{ $t('intranet.calendario.nadaApuntado') }}</p>
     <ul class="lista">
-      <li v-for="e in detalle.entradas" :key="'e' + e.id">
+      <li v-for="e in grups" :key="'e' + e.id">
         <span class="tag" :style="{ background: tipoCalendario(e.tipo).color }">{{ tipoCalendario(e.tipo).icono }} {{ tipoCalendario(e.tipo).etiqueta }}</span>
-        <b>{{ e.persona || $t('intranet.comun.todoEquipo') }}</b>
+        <span v-if="e.personas.length > 1" class="noms">
+          <span v-for="p in e.personas" :key="p.id" class="nom">{{ p.nombre }}<button v-if="p.entrada.editable" type="button" class="treure"
+            :aria-label="$t('intranet.calendario.treurePersona', { nom: p.nombre })" :title="$t('intranet.calendario.treurePersona', { nom: p.nombre })"
+            @click="$emit('borrar', 'entrada', p.entrada)">✕</button></span>
+        </span>
+        <b v-else>{{ e.persona || $t('intranet.comun.todoEquipo') }}</b>
         <span class="rango">{{ rangoTexto(e.inicio, e.fin) }}</span>
         <span v-if="horario(e)" class="rango">🕘 {{ horario(e) }}</span>
         <span v-if="e.nota" class="nota">· {{ e.nota }}</span>
@@ -69,6 +77,10 @@ h3::first-letter { text-transform: uppercase; }
 .rango { color: #555; font-size: 0.85rem; }
 .nota { color: #555; }
 .acciones { margin-left: auto; display: flex; gap: 4px; }
+.noms { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.nom { display: inline-flex; align-items: center; gap: 2px; background: #eef3f9; color: #012169; font-weight: bold; border-radius: 10px; padding: 1px 3px 1px 8px; font-size: 0.85rem; }
+.treure { border: none; background: none; color: #8a96a8; cursor: pointer; font-size: 0.7rem; padding: 1px 4px; border-radius: 50%; }
+.treure:hover { background: #fde8ea; color: #b02a37; }
 .btn-mini { background: #f4f7f9; border: 1px solid #d0d7de; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 0.8rem; }
 .btn-mini.peligro { color: #b02a37; }
 </style>

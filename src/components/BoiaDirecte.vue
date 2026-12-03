@@ -23,6 +23,8 @@ const activa = ref(false)
 // Si aquest navegador no arriba al servidor del tauler (xarxa, tallafoc, extensions...), en lloc del
 // requadre trencat es veu la foto de la boia amb el cartell de dades
 const accessible = ref(true)
+const VIDEO_BOIA = '/fotos/boia-3d.mp4'   // vídeo curt de la boia en 3D (gravat de la pantalla)
+const FOTO_BOIA = '/fotos/noticias/somorrostro-boia.webp'
 const comprovarTauler = async () => {
   const ctrl = new AbortController()
   const temps = setTimeout(() => ctrl.abort(), 10000)
@@ -87,7 +89,10 @@ onBeforeUnmount(() => {
     </div>
     <div class="vista" @mouseleave="!esMobil && bloquejar()">
       <iframe v-if="accessible" :src="URL_BOIA_VISTA" :title="$t('inicio.boia.titulo')"></iframe>
-      <a v-else :href="URL_BOIA_COMPLETA" target="_blank" rel="noopener" class="foto-boia" :aria-label="$t('inicio.boia.pestanya')"></a>
+      <!-- Sense accés al tauler: un vídeo curt de la boia en 3D (si encara no hi és, la foto) -->
+      <a v-else :href="URL_BOIA_COMPLETA" target="_blank" rel="noopener" class="foto-boia" :aria-label="$t('inicio.boia.pestanya')">
+        <video :src="VIDEO_BOIA" :poster="FOTO_BOIA" autoplay muted loop playsinline aria-hidden="true"></video>
+      </a>
 
       <!-- Bloquejada: una capa transparent deixa desplaçar la pàgina; en clicar-la, la boia es pot girar -->
       <button v-if="accessible && !activa" type="button" class="activar" :aria-label="$t('inicio.boia.girar')" :title="$t('inicio.boia.girar')" @click="activar"></button>
@@ -150,7 +155,8 @@ onBeforeUnmount(() => {
 /* FRANJA de punta a punta */
 .franja-boia { border-top: 1px solid rgba(160, 196, 236, 0.6); border-bottom: 1px solid rgba(1, 33, 105, 0.18); background: #cfe3f6; }
 .vista { position: relative; height: 400px; overflow: hidden; background: #0b2a66; }
-.foto-boia { position: absolute; inset: 0; background: url('/fotos/noticias/somorrostro-boia.webp') center 60% / cover no-repeat; }
+.foto-boia { position: absolute; inset: 0; background: #0b2a66; }
+.foto-boia video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
 /* El tauler, retallat pels costats i per dalt i baix (sense botons, targeta ni barres) i amb la boia al centre */
 .vista iframe { position: absolute; left: 50%; top: 50%; width: calc(100% + 520px); height: 760px; border: 0; transform-origin: center; transform: translate(-50%, -50%); }
 .mobil .vista { height: 270px; }

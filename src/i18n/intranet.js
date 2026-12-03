@@ -1113,6 +1113,7 @@ export default {
     errorCarga: { ca: "No s'ha pogut carregar el calendari.", es: 'No se ha podido cargar el calendario.', en: 'The calendar could not be loaded.' },
     guardadoEntrada: { ca: 'Desat al calendari.', es: 'Guardado en el calendario.', en: 'Saved to the calendar.' },
     guardadaReserva: { ca: 'Reserva desada.', es: 'Reserva guardada.', en: 'Booking saved.' },
+    confirmarBorrarGrup: { ca: 'Segur que vols esborrar «{tipo}» de {noms} ({fechas})?', es: '¿Seguro que quieres borrar «{tipo}» de {noms} ({fechas})?', en: 'Are you sure you want to delete «{tipo}» for {noms} ({fechas})?' },
     confirmarBorrarEntrada: { ca: 'Segur que vols esborrar «{tipo}» de {persona} ({fechas})?', es: '¿Seguro que quieres borrar «{tipo}» de {persona} ({fechas})?', en: 'Are you sure you want to delete «{tipo}» for {persona} ({fechas})?' },
     confirmarBorrarReserva: { ca: 'Segur que vols esborrar la reserva de {recurso} ({fechas})?', es: '¿Seguro que quieres borrar la reserva de {recurso} ({fechas})?', en: 'Are you sure you want to delete the booking of {recurso} ({fechas})?' },
     configTitulo: { ca: '⚙️ Configuració dels avisos', es: '⚙️ Configuración de los avisos', en: '⚙️ Warning settings' },

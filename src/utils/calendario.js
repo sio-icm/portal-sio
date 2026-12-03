@@ -80,7 +80,7 @@ export const agruparEntradas = (entradas) => {
     const k = [e.tipo, e.inicio, e.fin, e.hora_inicio || '', e.hora_fin || '', e.nota || '', e.proyecto_id ?? ''].join('|')
     if (!grupos.has(k)) grupos.set(k, { ...e, personas: [] })
     const g = grupos.get(k)
-    if (!g.personas.some(p => p.id === e.usuario_id)) g.personas.push({ id: e.usuario_id, nombre: e.persona })
+    if (!g.personas.some(p => p.id === e.usuario_id)) g.personas.push({ id: e.usuario_id, nombre: e.persona, entrada: e })
   }
   return [...solas, ...grupos.values()]
 }
