@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <div class="vista" @mouseleave="!esMobil && bloquejar()">
-      <iframe :src="URL_BOIA_VISTA" :title="$t('inicio.boia.titulo')" loading="lazy"></iframe>
+      <iframe :src="URL_BOIA_VISTA" :title="$t('inicio.boia.titulo')"></iframe>
 
       <!-- Bloquejada: una capa transparent deixa desplaçar la pàgina; en clicar-la, la boia es pot girar -->
       <button v-if="!activa" type="button" class="activar" :aria-label="$t('inicio.boia.girar')" :title="$t('inicio.boia.girar')" @click="activar"></button>
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
 .franja-boia { border-top: 1px solid rgba(160, 196, 236, 0.6); border-bottom: 1px solid rgba(1, 33, 105, 0.18); background: #cfe3f6; }
 .vista { position: relative; height: 400px; overflow: hidden; background: #0b2a66; }
 /* El tauler, retallat pels costats i per dalt i baix (sense botons, targeta ni barres) i amb la boia al centre */
-.vista iframe { position: absolute; left: 50%; top: 50%; width: calc(125% + 540px); height: 920px; border: 0; transform-origin: center; transform: translate(-50%, -50%) scale(0.8); }
+.vista iframe { position: absolute; left: 50%; top: 50%; width: calc(100% + 520px); height: 760px; border: 0; transform-origin: center; transform: translate(-50%, -50%); }
 .mobil .vista { height: 270px; }
 .mobil .vista iframe { width: calc(200% + 540px); height: 1160px; transform: translate(-50%, -50%) scale(0.5); }
 .franja-boia:not(.activa) .vista iframe { pointer-events: none; }
