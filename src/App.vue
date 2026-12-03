@@ -280,8 +280,7 @@ body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-font
   /* Al mòbil, una línia fina separa els logos dels botons del menú (com el separador dels logos a l'ordinador) */
   .nav-menu { align-self: stretch; margin: 0 6%; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.35); }
   .nav-item { font-size: 12px; }
-  .nav-bluelab img { height: 32px; }
-  .nav-bluelab { margin-bottom: 0; }
+  .nav-bluelab img { height: 26px; }
   .contacto-unacolumna { padding: 0 10px; }
   .top-item { padding: 0 8px; font-size: 10px; }
   .idiomas-container { gap: 4px; }
