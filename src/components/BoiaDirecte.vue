@@ -19,6 +19,18 @@ const gran = ref(false)
 
 // Girar la boia: activar i tornar a bloquejar
 const activa = ref(false)
+
+// Si aquest navegador no arriba al servidor del tauler (xarxa, tallafoc, extensions...), en lloc del
+// requadre trencat es veu la foto de la boia amb el cartell de dades
+const accessible = ref(true)
+const comprovarTauler = async () => {
+  const ctrl = new AbortController()
+  const temps = setTimeout(() => ctrl.abort(), 10000)
+  try { await fetch(URL_BOIA_VISTA.split('#')[0], { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal }) }
+  catch { accessible.value = false }
+  finally { clearTimeout(temps) }
+}
+comprovarTauler()
 let activadaA = 0
 const activar = () => { activa.value = true; activadaA = Date.now() }
 const bloquejar = () => { activa.value = false }
@@ -74,11 +86,12 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <div class="vista" @mouseleave="!esMobil && bloquejar()">
-      <iframe :src="URL_BOIA_VISTA" :title="$t('inicio.boia.titulo')"></iframe>
+      <iframe v-if="accessible" :src="URL_BOIA_VISTA" :title="$t('inicio.boia.titulo')"></iframe>
+      <a v-else :href="URL_BOIA_COMPLETA" target="_blank" rel="noopener" class="foto-boia" :aria-label="$t('inicio.boia.pestanya')"></a>
 
       <!-- Bloquejada: una capa transparent deixa desplaçar la pàgina; en clicar-la, la boia es pot girar -->
-      <button v-if="!activa" type="button" class="activar" :aria-label="$t('inicio.boia.girar')" :title="$t('inicio.boia.girar')" @click="activar"></button>
-      <span v-if="!activa" class="pista-girar" aria-hidden="true">
+      <button v-if="accessible && !activa" type="button" class="activar" :aria-label="$t('inicio.boia.girar')" :title="$t('inicio.boia.girar')" @click="activar"></button>
+      <span v-if="accessible && !activa" class="pista-girar" aria-hidden="true">
         <svg viewBox="0 0 64 64" width="50" height="50" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22a24 11 0 0 1 40 0" stroke-width="3" /><path d="M47 14l5 8-9 2" stroke-width="3" />
           <path d="M52 42a24 11 0 0 1-40 0" stroke-width="3" /><path d="M17 50l-5-8 9-2" stroke-width="3" />
@@ -86,7 +99,7 @@ onBeforeUnmount(() => {
         </svg>
       </span>
       <!-- Activa: el cadenat la torna a bloquejar -->
-      <button v-else type="button" class="bloquejar" :aria-label="$t('inicio.boia.bloquejar')" :title="$t('inicio.boia.bloquejar')" @click="bloquejar">
+      <button v-else-if="accessible" type="button" class="bloquejar" :aria-label="$t('inicio.boia.bloquejar')" :title="$t('inicio.boia.bloquejar')" @click="bloquejar">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
       </button>
 
@@ -137,6 +150,7 @@ onBeforeUnmount(() => {
 /* FRANJA de punta a punta */
 .franja-boia { border-top: 1px solid rgba(160, 196, 236, 0.6); border-bottom: 1px solid rgba(1, 33, 105, 0.18); background: #cfe3f6; }
 .vista { position: relative; height: 400px; overflow: hidden; background: #0b2a66; }
+.foto-boia { position: absolute; inset: 0; background: url('/fotos/noticias/somorrostro-boia.webp') center 60% / cover no-repeat; }
 /* El tauler, retallat pels costats i per dalt i baix (sense botons, targeta ni barres) i amb la boia al centre */
 .vista iframe { position: absolute; left: 50%; top: 50%; width: calc(100% + 520px); height: 760px; border: 0; transform-origin: center; transform: translate(-50%, -50%); }
 .mobil .vista { height: 270px; }
