@@ -5,7 +5,7 @@ import { traducirError } from '../i18n'
 import { peticionIntranet, hoyIso } from '../utils/diario'
 import {
   TIPOS_CALENDARIO, tipoCalendario, RECURSOS, recurso, nombreReserva, ICONOS_AVISO,
-  aIso, deIso, fechaLarga, rangoTexto, horario, resumenDia, nombreCorto, textoAviso
+  aIso, deIso, fechaLarga, rangoTexto, horario, resumenDia, nombreCorto, textoAviso, agruparEntradas
 } from '../utils/calendario'
 import DetalleDia from './DetalleDia.vue'
 
@@ -161,11 +161,19 @@ const desdeVentana = (accion, ...args) => {
 }
 
 // Chips d'una cel·la: primer els avisos, després qui és fora i les reserves
+// Una entrada de diverses persones és una sola etiqueta: «Equip» si hi és tota la plantilla, o «Nina +2»
+const quiChip = (g) => {
+  if (!g.personas.length) return t('intranet.comun.equipoCorto')
+  const plantilla = datos.value.equipo.filter(u => u.plantilla)
+  if (g.personas.length > 1 && plantilla.length && plantilla.every(u => g.personas.some(p => p.id === u.id))) return t('intranet.comun.equipoCorto')
+  const primer = nombreCorto(g.personas[0].nombre, datos.value.equipo)
+  return g.personas.length > 1 ? `${primer} +${g.personas.length - 1}` : primer
+}
 const chips = (r) => [
-  ...r.entradas.map(e => ({
+  ...agruparEntradas(r.entradas).map(e => ({
     clave: `e${e.id}`, color: tipoCalendario(e.tipo).color,
-    texto: `${tipoCalendario(e.tipo).icono} ${e.persona ? nombreCorto(e.persona, datos.value.equipo) : t('intranet.comun.equipoCorto')}${e.tipo === 'absencia' && horario(e) ? ' ' + horario(e) : ''}`,
-    titulo: `${tipoCalendario(e.tipo).etiqueta}: ${e.persona || t('intranet.comun.todoEquipoMin')}${horario(e) ? ' · 🕘 ' + horario(e) : ''}${e.nota ? ' · ' + e.nota : ''}${e.proyecto ? ' · ' + e.proyecto : ''}`
+    texto: `${tipoCalendario(e.tipo).icono} ${quiChip(e)}${e.tipo === 'absencia' && horario(e) ? ' ' + horario(e) : ''}`,
+    titulo: `${tipoCalendario(e.tipo).etiqueta}: ${e.personas.length ? e.personas.map(p => p.nombre).join(', ') : t('intranet.comun.todoEquipoMin')}${horario(e) ? ' · 🕘 ' + horario(e) : ''}${e.nota ? ' · ' + e.nota : ''}${e.proyecto ? ' · ' + e.proyecto : ''}`
   })),
   ...r.reservas.map(x => ({
     clave: `r${x.id}`, color: '#012169',

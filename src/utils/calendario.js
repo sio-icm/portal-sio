@@ -70,6 +70,21 @@ export const resumenDia = (datos, dia) => {
   }
 }
 
+// Entrades iguals de diverses persones (mateix tipus, dies, hores, nota i projecte), p. ex. una campanya
+// de tot l'equip, es mostren juntes: [{ ...primera entrada, personas: [...] }]
+export const agruparEntradas = (entradas) => {
+  const grupos = new Map()
+  const solas = []
+  for (const e of entradas) {
+    if (e.usuario_id === null || e.usuario_id === undefined) { solas.push({ ...e, personas: [] }); continue }
+    const k = [e.tipo, e.inicio, e.fin, e.hora_inicio || '', e.hora_fin || '', e.nota || '', e.proyecto_id ?? ''].join('|')
+    if (!grupos.has(k)) grupos.set(k, { ...e, personas: [] })
+    const g = grupos.get(k)
+    if (!g.personas.some(p => p.id === e.usuario_id)) g.personas.push({ id: e.usuario_id, nombre: e.persona })
+  }
+  return [...solas, ...grupos.values()]
+}
+
 // Nom curt per a les cel·les: el primer nom, i la inicial del cognom si dues
 // persones de l'equip es diuen igual («Raül B.», «Raül F.»)
 export const nombreCorto = (nombre, equipo) => {
