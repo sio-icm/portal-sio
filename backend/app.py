@@ -182,7 +182,7 @@ def estado_sesion():
 
 CONTACTO_DESTINO = os.environ.get('SIO_CONTACTO_DESTINO', 'sio@icm.csic.es')
 PATRON_EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-MAX_ENVIOS_POR_HORA = 5
+MAX_ENVIOS_POR_HORA = 30  # per IP; darrere del proxy del CSIC tothom té la mateixa
 envios_por_ip = defaultdict(deque)
 
 
@@ -263,7 +263,7 @@ EXTENSIONES_ADJUNTO = {
     '.odt': ('application', 'vnd.oasis.opendocument.text'),
 }
 MAX_ADJUNTO = 10 * 1024 * 1024
-MAX_SOLICITUDES_POR_HORA = 10
+MAX_SOLICITUDES_POR_HORA = 60  # per IP; darrere del proxy del CSIC tothom té la mateixa
 solicitudes_por_ip = defaultdict(deque)
 
 
@@ -278,12 +278,54 @@ def demasiadas_solicitudes(ip):
     return False
 
 
+def registrar_no_enviada(datos, motivo, estado='nova', adjunto=None):
+    """Una sol·licitud que no ha pogut entrar (document sense signar, massa sol·licituds, camp trampa...)
+    es desa igualment a la intranet amb el motiu, perquè el SIO en sàpiga res i pugui contactar."""
+    tipo = datos.get('tipo', '').strip()
+    nombre = datos.get('nombre', '').strip()[:200]
+    email = datos.get('email', '').strip()[:254]
+    if tipo not in TIPOS_SOLICITUD or not nombre or not PATRON_EMAIL.match(email):
+        print(f"Sol·licitud no desada ({motivo}): tipus={tipo!r} nom={nombre!r}")
+        return
+    try:
+        nombre_adjunto = os.path.basename((adjunto.filename or '').replace('\\', '/'))[:150] if adjunto else ''
+        contenido = None
+        if adjunto and adjunto.filename and os.path.splitext(adjunto.filename)[1].lower() in EXTENSIONES_ADJUNTO:
+            adjunto.seek(0)
+            contenido = adjunto.read(MAX_ADJUNTO + 1)
+            if len(contenido) > MAX_ADJUNTO:
+                contenido = None
+        try:
+            instrumento_id = int(datos.get('instrumento_id') or 0) or None
+        except ValueError:
+            instrumento_id = None
+        id_sol = guardar_solicitud({
+            'tipo': tipo, 'nombre': nombre, 'email': email, 'institucion': datos.get('institucion', '').strip()[:200],
+            'idioma': datos.get('idioma', '')[:5], 'asunto': f"[Web SIO] {datos.get('asunto', '').strip()[:250]}",
+            'cuerpo': datos.get('cuerpo', '').strip()[:10000],
+            'dias': [d.strip() for d in datos.get('dias', '').split(',') if fecha_valida(d.strip())][:200],
+            'instrumento_id': instrumento_id, 'adjunto_contenido': contenido, 'firmado': False,
+            'adjunto_nombre': nombre_adjunto if contenido is not None else ''})
+        conexion = conectar_bd()
+        conexion.execute('UPDATE solicitudes SET estado = ?, notas = ? WHERE id = ?',
+                         (estado, f"⚠️ No ha entrat bé des de la web: {motivo}. A la persona li ha sortit un error "
+                                  f"(potser ho ha tornat a provar). Contacteu-hi si cal.", id_sol))
+        conexion.commit()
+        conexion.close()
+        print(f"Sol·licitud {id_sol} desada amb avís: {motivo}")
+    except Exception as e:
+        print("No s'ha pogut desar la sol·licitud no enviada:", e)
+
+
 @app.route('/api/solicitud', methods=['POST'])
 def solicitud():
     datos = request.form
 
-    # Campo trampa: los humanos no lo ven, los bots lo rellenan
+    # Campo trampa: los humanos no lo ven, los bots lo rellenan (però de vegades l'emplena
+    # l'autocompletar del navegador: es desa tancada, per si de cas era una persona)
     if datos.get('web'):
+        registrar_no_enviada(datos, "s'ha omplert el camp amagat antirobots (pot ser un robot o l'autocompletar del navegador)",
+                             estado='tancada', adjunto=request.files.get('adjunto'))
         return jsonify({"mensaje": "Solicitud enviada"}), 200
 
     tipo = datos.get('tipo', '').strip()
@@ -303,13 +345,17 @@ def solicitud():
     if adjunto and adjunto.filename:
         extension = os.path.splitext(adjunto.filename)[1].lower()
         if extension not in EXTENSIONES_ADJUNTO:
+            registrar_no_enviada(datos, f"l'adjunt no és PDF ni Word ({extension or 'sense extensió'})")
             return jsonify({"error": "El archivo adjunto debe ser PDF o Word"}), 415
         contenido_adjunto = adjunto.read(MAX_ADJUNTO + 1)
         if len(contenido_adjunto) > MAX_ADJUNTO:
+            registrar_no_enviada(datos, "l'adjunt ocupa més de 10 MB")
             return jsonify({"error": "El archivo adjunto ocupa más de 10 MB"}), 413
     elif tipo == 'pelagia':
+        registrar_no_enviada(datos, "falta el Pla de campanya")
         return jsonify({"error": "Falta el Plan de Campaña"}), 400
     elif tipo == 'instrumento':
+        registrar_no_enviada(datos, "falta el document de préstec signat")
         return jsonify({"error": "Falta el documento de préstamo firmado"}), 400
 
     # Dades estructurades (per gestionar-la a la intranet i passar els dies al calendari)
@@ -323,12 +369,15 @@ def solicitud():
     if tipo == 'instrumento':
         # El document de préstec ha de tornar signat digitalment (AutoFirma, Adobe amb certificat...)
         if not adjunto.filename.lower().endswith('.pdf'):
+            registrar_no_enviada(datos, "el document de préstec no és un PDF", adjunto=adjunto)
             return jsonify({"error": "El documento de préstamo debe ser un PDF firmado digitalmente"}), 415
         firmado = pdf_firmado(contenido_adjunto)
         if not firmado:
+            registrar_no_enviada(datos, "el document de préstec no porta signatura digital (s'adjunta el que ha pujat)", adjunto=adjunto)
             return jsonify({"error": "El documento de préstamo no está firmado digitalmente"}), 422
 
     if demasiadas_solicitudes(request.remote_addr):
+        registrar_no_enviada(datos, "massa sol·licituds en una hora des de la mateixa adreça", adjunto=adjunto)
         return jsonify({"error": "Demasiadas solicitudes. Inténtalo más tarde"}), 429
     id_solicitud = guardar_solicitud({
         'tipo': tipo, 'nombre': nombre, 'email': email, 'institucion': institucion, 'idioma': datos.get('idioma', '')[:5],
