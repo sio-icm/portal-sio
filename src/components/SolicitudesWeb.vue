@@ -7,7 +7,7 @@ import { peticionIntranet } from '../utils/diario'
 // Sol·licituds que arriben de la web (serveis i contacte): llegir-les, respondre per correu
 // (el correu surt cap al sol·licitant amb còpia a sio@), canviar-ne l'estat i, si demanen
 // dies (Pelagia, tanc, instrument), passar-los al calendari com a reserva.
-const props = defineProps({ sesion: { type: Object, required: true }, inicial: { type: Number, default: null } })
+const props = defineProps({ sesion: { type: Object, required: true }, inicial: { type: Number, default: null }, acceptar: { type: Boolean, default: false } })
 const emit = defineEmits(['sesion-caducada', 'cambio'])
 const { t, locale } = useI18n()
 const api = (url, opciones) => peticionIntranet(url, opciones, () => emit('sesion-caducada'))
@@ -130,6 +130,32 @@ const pasarCalendario = async () => {
   if (!r.ok) { error.value = traducirError(d.error) || t('intranet.comun.errorDesconocido'); return }
   refrescar(d); mensaje.value = t('intranet.solicitudes.reservada')
 }
+// Acceptar d'un clic (des del botó del correu): reserva els dies i deixa preparada la resposta de confirmació
+const potAcceptar = computed(() => actual.value?.puede_reservar && !actual.value.reserva_ids.length)
+const diasResumen = computed(() => {
+  const formato = new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric' })
+  const tramos = []
+  for (const d of [...(actual.value?.dias || [])].sort()) {
+    const f = new Date(d + 'T12:00:00'), u = tramos[tramos.length - 1]
+    if (u && Math.round((f - u[1]) / 86400000) === 1) u[1] = f; else tramos.push([f, f])
+  }
+  return tramos.map(([a, b]) => a.getTime() === b.getTime() ? formato.format(a) : formato.formatRange(a, b)).join('; ')
+})
+const acceptando = ref(false)
+const acceptarIReservar = async () => {
+  if (actual.value.ocupados?.length && !confirm(t('intranet.solicitudes.acceptarOcupats'))) return
+  acceptando.value = true; error.value = ''
+  try {
+    const r = await api(`/api/solicitudes/${actual.value.id}/reserva`, { method: 'POST' })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) { error.value = traducirError(d.error) || t('intranet.comun.errorDesconocido'); return }
+    refrescar(d); prepararRegistro(d)
+    usarPlantilla('aceptar')
+    mensaje.value = t('intranet.solicitudes.acceptadaFet', { email: d.email })
+    setTimeout(() => document.querySelector('.panel-sol textarea')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+  } finally { acceptando.value = false }
+}
+
 const borrar = async () => {
   if (!confirm(t('intranet.solicitudes.confirmarBorrar'))) return
   const r = await api(`/api/solicitudes/${actual.value.id}`, { method: 'DELETE' })
@@ -176,6 +202,21 @@ const borrar = async () => {
         <span class="estado" :class="actual.estado">{{ $t('intranet.solicitudes.estados.' + actual.estado) }}</span>
         <small>nº {{ actual.id }} · {{ fechaHora(actual.creado) }}</small>
       </div>
+
+      <!-- Acceptar d'un clic -->
+      <section v-if="potAcceptar" class="caja acceptar" :class="{ destacat: acceptar }">
+        <h3>✅ {{ $t('intranet.solicitudes.acceptarTitol') }}</h3>
+        <p>
+          <strong>{{ actual.instrumento || $t('intranet.solicitudes.tipos.' + actual.tipo) }}</strong> · {{ actual.nombre }}<template v-if="actual.institucion"> ({{ actual.institucion }})</template><br>
+          📅 {{ diasResumen }} <small>({{ $t('intranet.solicitudes.nDies', { n: actual.dias.length }) }})</small>
+          <template v-if="actual.tipo === 'instrumento'"><br>
+            <span :class="actual.adjunto_firmado ? 'firmado' : 'sin-firma'">{{ actual.adjunto_firmado ? '✔ ' + $t('intranet.solicitudes.firmado') : '⚠️ ' + $t('intranet.solicitudes.sinFirma') }}</span>
+          </template>
+        </p>
+        <p v-if="actual.ocupados?.length" class="aviso-reg">⚠️ {{ $t('intranet.solicitudes.jaOcupats', { dies: actual.ocupados.map(d => fechaDia(d)).join(', ') }) }}</p>
+        <button type="button" class="btn-acceptar" :disabled="acceptando" @click="acceptarIReservar">✅ {{ $t('intranet.solicitudes.acceptarBoto') }}</button>
+        <small class="nota">{{ $t('intranet.solicitudes.acceptarNota') }}</small>
+      </section>
 
       <section class="caja">
         <h3>{{ ICONOS[actual.tipo] }} {{ $t('intranet.solicitudes.tipos.' + actual.tipo) }}</h3>
@@ -325,4 +366,10 @@ textarea { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
   .fila { grid-template-columns: 30px 1fr; }
   .lado { grid-column: 2; flex-direction: row; align-items: center; }
 }
+.caja.acceptar { border: 2px solid #8cc63f; background: #f4faec; }
+.caja.acceptar.destacat { box-shadow: 0 0 0 4px rgba(140, 198, 63, 0.35); }
+.caja.acceptar p { margin: 6px 0; line-height: 1.5; }
+.btn-acceptar { background: #1e7e34; color: #fff; border: none; border-radius: 6px; padding: 12px 22px; font-weight: bold; font-size: 1rem; cursor: pointer; margin: 6px 0; }
+.btn-acceptar:disabled { opacity: 0.6; cursor: wait; }
+.caja.acceptar .nota { display: block; color: #555; }
 </style>

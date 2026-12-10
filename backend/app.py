@@ -343,12 +343,45 @@ def solicitud():
     mensaje['From'] = os.environ.get('SIO_SMTP_FROM', CONTACTO_DESTINO)
     mensaje['To'] = CONTACTO_DESTINO
     mensaje['Reply-To'] = email
-    mensaje.set_content(
-        f'Solicitud enviada desde la web del SIO.\n'
-        f'Nombre: {nombre}\nEmail: {email}\n'
-        f'(Para contestar, responde a este correo: va a {email}.)\n'
-        f'Gestiónala en la intranet (responder, pasarla al calendario): {WEB_PUBLICA}/intranet?solicitud={id_solicitud}\n\n'
-        f'----------------------------------------\n\n{cuerpo}\n')
+    enlace = f'{WEB_PUBLICA}/intranet?solicitud={id_solicitud}'
+    recurso = RECURSO_DE_SOLICITUD.get(tipo)
+    resumen, ocupados, instrumento = '', [], ''
+    if recurso and dias:
+        conexion = conectar_bd()
+        ocupados = dias_ocupados(conexion, recurso, instrumento_id, dias)
+        if instrumento_id:
+            i = conexion.execute('SELECT nombre, numero_serie FROM instrumentos WHERE id = ?', (instrumento_id,)).fetchone()
+            instrumento = (i['nombre'] + (f" ({i['numero_serie']})" if i['numero_serie'] else '')) if i else ''
+        conexion.close()
+        resumen = texto_tramos(dias)
+    texto = (f'Solicitud enviada desde la web del SIO.\n'
+             f'Nombre: {nombre}\nEmail: {email}\n'
+             + (f'Instrumento: {instrumento}\n' if instrumento else '')
+             + (f'Días: {resumen} ({len(set(dias))} días)\n' if resumen else '')
+             + ('Documento de préstamo: firmado digitalmente ✔\n' if firmado else '')
+             + (f"⚠️ Ya hay reservas estos días: {texto_tramos(ocupados)}\n" if ocupados else '')
+             + (f'\n✅ ACEPTAR Y RESERVAR LOS DÍAS (un clic en la intranet): {enlace}&acceptar=1\n' if resumen else '')
+             + f'\n(Para contestar, responde a este correo: va a {email}.)\n'
+             f'Gestiónala en la intranet (responder, pasarla al calendario): {enlace}\n\n'
+             f'----------------------------------------\n\n{cuerpo}\n')
+    mensaje.set_content(texto)
+    if resumen:
+        filas = ''.join(f'<tr><td style="padding:2px 12px 2px 0;color:#555">{esc_html(k)}</td><td><strong>{esc_html(v)}</strong></td></tr>'
+                        for k, v in (('Nombre', f'{nombre}' + (f' ({institucion})' if institucion else '')), ('Email', email),
+                                     ('Instrumento', instrumento), ('Días', f'{resumen} ({len(set(dias))} días)'),
+                                     ('Documento', 'firmado digitalmente ✔' if firmado else '')) if v)
+        aviso = (f'<p style="background:#fff4e5;color:#7a4300;padding:8px 12px;border-left:3px solid #f0a640">'
+                 f'⚠️ Ya hay reservas estos días: <strong>{esc_html(texto_tramos(ocupados))}</strong></p>') if ocupados else ''
+        mensaje.add_alternative(
+            f'<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">'
+            f'<p>Solicitud enviada desde la web del SIO.</p><table>{filas}</table>{aviso}'
+            f'<p style="margin:18px 0"><a href="{esc_html(enlace)}&amp;acceptar=1" style="background:#1e7e34;color:#fff;'
+            f'padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block">'
+            f'✅ Aceptar y reservar los días</a></p>'
+            f'<p style="color:#666;font-size:12px">Se abre la intranet: un clic y los días quedan reservados en el calendario. '
+            f'Para contestar, responde a este correo (va a {esc_html(email)}). '
+            f'<a href="{esc_html(enlace)}">Ver la solicitud</a></p>'
+            f'<hr><pre style="white-space:pre-wrap;font-family:inherit">{esc_html(cuerpo)}</pre></div>', subtype='html')
     if contenido_adjunto is not None:
         tipo_mime, subtipo = EXTENSIONES_ADJUNTO[os.path.splitext(adjunto.filename)[1].lower()]
         nombre_archivo = os.path.basename(adjunto.filename.replace('\\', '/'))[:150] or 'adjunto'
@@ -4000,6 +4033,8 @@ def solicitud_json(conexion, fila, completa=False):
         i = conexion.execute('SELECT nombre, numero_serie FROM instrumentos WHERE id = ?', (fila['instrumento_id'],)).fetchone()
         d['instrumento'] = (i['nombre'] + (f" ({i['numero_serie']})" if i['numero_serie'] else '')) if i else ''
     d['puede_reservar'] = fila['tipo'] in RECURSO_DE_SOLICITUD and bool(d['dias'])
+    d['ocupados'] = dias_ocupados(conexion, RECURSO_DE_SOLICITUD[fila['tipo']], fila['instrumento_id'],
+                                  [x for x in d['dias'] if fecha_valida(x)], d['reserva_ids']) if d['puede_reservar'] else []
     for c in ('personas', 'calendario_ids'):
         if c in d:
             try:
@@ -4133,6 +4168,30 @@ def responder_solicitud(id):
     respuesta = solicitud_json(conexion, fila, completa=True)
     conexion.close()
     return jsonify(respuesta)
+
+
+def dias_ocupados(conexion, recurso, instrumento_id, dias, excluir=()):
+    """Dies (de la llista) que el recurs ja té reservats; per a un instrument, tota la seva família."""
+    if not dias:
+        return []
+    condiciones, valores = ['recurso = ?', 'inicio <= ?', 'fin >= ?'], [recurso, max(dias), min(dias)]
+    if recurso == 'instrument':
+        if not instrumento_id:
+            return []
+        familia = sorted(familia_instrumento(conexion, instrumento_id))
+        condiciones.append(f"instrumento_id IN ({','.join('?' * len(familia))})")
+        valores += familia
+    if excluir:
+        condiciones.append(f"id NOT IN ({','.join('?' * len(excluir))})")
+        valores += list(excluir)
+    filas = conexion.execute(f'SELECT inicio, fin FROM reservas WHERE {" AND ".join(condiciones)}', valores).fetchall()
+    return sorted(d for d in set(dias) if any(f['inicio'] <= d <= f['fin'] for f in filas))
+
+
+def texto_tramos(dias):
+    """['2026-12-15','2026-12-16','2027-01-03'] → '15/12/2026–16/12/2026, 03/01/2027'"""
+    a_texto = lambda d: '/'.join(reversed(d.split('-')))
+    return ', '.join(a_texto(a) if a == b else f'{a_texto(a)}–{a_texto(b)}' for a, b in tramos_de_dias(dias))
 
 
 def tramos_de_dias(dias):

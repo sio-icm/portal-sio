@@ -256,7 +256,7 @@ const aplicarEnlace = () => {
     docsKey.value++
     seccionActiva.value = 'documentacion'
   } else if (q.get('solicitud')) {
-    destinoInicial.value = { solicitud: Number(q.get('solicitud')) || null }
+    destinoInicial.value = { solicitud: Number(q.get('solicitud')) || null, acceptar: q.get('acceptar') === '1' }
     seccionActiva.value = 'solicitudes'
   } else if (q.get('acta')) {
     destinoInicial.value = { acta: Number(q.get('acta')) || null }
@@ -497,7 +497,7 @@ const eliminarProyecto = async (id) => {
           <button type="button" class="btn-aviso" @click="irASolicitudes">{{ $t('intranet.solicitudes.verlas') }}</button>
           <button type="button" class="cerrar-aviso" :aria-label="$t('intranet.comun.cerrar')" @click="avisoSolicitudesCerrado = true">✕</button>
         </div>
-        <SolicitudesWeb v-if="seccionActiva === 'solicitudes'" :sesion="sesion" :inicial="destinoInicial.solicitud || null" @sesion-caducada="sesionCaducada" @cambio="cargarSolicitudesNuevas" />
+        <SolicitudesWeb v-if="seccionActiva === 'solicitudes'" :sesion="sesion" :inicial="destinoInicial.solicitud || null" :acceptar="!!destinoInicial.acceptar" @sesion-caducada="sesionCaducada" @cambio="cargarSolicitudesNuevas" />
         <CalendariEquip v-else-if="seccionActiva === 'calendari'" :sesion="sesion" @sesion-caducada="sesionCaducada" />
         <DiarioActividad v-else-if="seccionActiva === 'diario'" :sesion="sesion" @sesion-caducada="sesionCaducada" />
         <InformeSemestral v-else-if="seccionActiva === 'informe'" @sesion-caducada="sesionCaducada" />
