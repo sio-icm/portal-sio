@@ -459,7 +459,7 @@ const treureFestiu = async (f) => {
           <label v-if="formulario.recurso === 'instrument'" class="ancho">{{ $t('intranet.calendario.instrumento') }}
             <select v-model="formulario.instrumento_id" required>
               <option value="" disabled>{{ $t('intranet.calendario.eligeInstrumento') }}</option>
-              <option v-for="i in instrumentos" :key="i.id" :value="i.id">{{ i.nombre }}{{ i.numero_serie ? ` (${i.numero_serie})` : '' }}</option>
+              <option v-for="i in instrumentos.filter(x => !x.grupo_id || x.id === formulario.instrumento_id)" :key="i.id" :value="i.id">{{ i.nombre }}{{ i.numero_serie ? ` (${i.numero_serie})` : '' }}{{ instrumentos.some(x => x.grupo_id === i.id) ? ' 🔗' : '' }}</option>
             </select>
           </label>
         </template>

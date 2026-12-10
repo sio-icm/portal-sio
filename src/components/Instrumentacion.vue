@@ -15,7 +15,6 @@ const emit = defineEmits(['volver'])
 const cargando = ref(true)
 const errorCarga = ref(false)
 const instrumentos = ref([])
-const categoriaActiva = ref('Física')
 const instrumentoExpandido = ref(null)
 const equipoSeleccionado = ref(null)
 const diasSeleccionados = ref([])
@@ -40,13 +39,16 @@ const cargarDatos = async () => {
       ultimaCalibracion: fila.ultima_calibracion || '',
       descripcionCompleta: fila.descripcion || '',
       parametros: fila.parametros_tecnicos || '',
-      numeroSerie: fila.numero_serie || ''
+      numeroSerie: fila.numero_serie || '',
+      grupoId: fila.grupo_id || null
     }))
     cargando.value = false
     // ?i=<id> (des de la cerca): obrir aquell instrument
     const id = Number(new URLSearchParams(window.location.search).get('i'))
-    const inst = id && instrumentos.value.find(x => x.id === id)
-    if (inst) { categoriaActiva.value = inst.tipo; verDetalles(inst) }
+    let inst = id && instrumentos.value.find(x => x.id === id)
+    // Un component porta a la fitxa del seu instrument principal
+    if (inst?.grupoId) inst = instrumentos.value.find(x => x.id === inst.grupoId) || inst
+    if (inst) verDetalles(inst)
   } catch (error) {
     console.error("Error carregant:", error)
     errorCarga.value = true
@@ -57,9 +59,12 @@ const cargarDatos = async () => {
 onMounted(() => cargarDatos())
 
 // --- LÒGICA NAVEGACIÓ ---
-const categorias = computed(() => Array.from(new Set(instrumentos.value.map(inst => inst.tipo))))
+// Els components d'un instrument (grupoId) no surten sols: van dins del seu instrument principal
+const principales = computed(() => instrumentos.value.filter(inst => !inst.grupoId || !instrumentos.value.some(x => x.id === inst.grupoId)))
+const componentes = (inst) => instrumentos.value.filter(x => x.grupoId === inst.id)
 const instrumentosAgrupados = computed(() => {
-  const filtrados = instrumentos.value.filter(inst => inst.tipo === categoriaActiva.value)
+  // Sense pestanyes Física/Biologia de moment: tots junts, per subcategoria
+  const filtrados = principales.value
   const grupos = {}
   filtrados.forEach(inst => {
     if (!grupos[inst.subcategoria]) grupos[inst.subcategoria] = []
@@ -68,7 +73,6 @@ const instrumentosAgrupados = computed(() => {
   return grupos
 })
 
-const cambiarCategoria = (cat) => { categoriaActiva.value = cat; equipoSeleccionado.value = null; instrumentoExpandido.value = null }
 // «14 de diciembre» en el idioma de la web
 const fechaLocal = (iso) => {
   const [a, m, d] = iso.split('-').map(Number)
@@ -157,6 +161,8 @@ const generarDocumento = async () => {
     [t('instrumentacion.doc.institucion'), institucionInvestigador.value.trim() || '—'],
     [t('instrumentacion.doc.instrumento'), `${eq.nombre}${eq.marca ? ' (' + eq.marca + ')' : ''}`],
     [t('instrumentacion.doc.numeroSerie'), eq.numeroSerie || '—'],
+    ...(componentes(eq).length ? [[t('instrumentacion.doc.componentes'),
+      componentes(eq).map(c => `${c.nombre}${c.numeroSerie ? ' (S/N ' + c.numeroSerie + ')' : ''}`).join('; ')]] : []),
     [t('instrumentacion.doc.fechas'), diasIso().map(d => d.split('-').reverse().join('/')).join(', ')]
   ]
   for (const [k, v] of campos) linea(`${k}: ${v}`, { espai: 2 })
@@ -184,12 +190,14 @@ const enviarSolicitud = async () => {
     return
   }
   const instrumento = equipoSeleccionado.value.nombre
+  const comps = componentes(equipoSeleccionado.value)
   const dias = t('instrumentacion.correo.diasValor', { dias: diasOrdenadosTexto.value, mes: nombreMes.value })
   const institucion = institucionInvestigador.value.trim()
   const cuerpo = (
     `${t('instrumentacion.correo.saludo')}\n\n` +
     `${t('instrumentacion.correo.intro')}\n\n` +
     `${t('instrumentacion.correo.instrumento')}: ${instrumento}\n` +
+    (comps.length ? `${t('instrumentacion.doc.componentes')}: ${comps.map(c => c.nombre).join(', ')}\n` : '') +
     `${t('instrumentacion.correo.dias')}: ${dias}\n` +
     `${t('instrumentacion.correo.nombre')}: ${nombre.value.trim()}\n` +
     (institucion ? `${t('instrumentacion.correo.institucion')}: ${institucion}\n` : '') +
@@ -218,11 +226,6 @@ const enviarSolicitud = async () => {
       <div v-else-if="errorCarga" class="alerta-estado error">❌ {{ $t('instrumentacion.errorCarga') }}</div>
 
       <div v-else>
-        <div class="tabs-sio">
-          <button v-for="cat in categorias" :key="cat" :class="['tab-btn', { activa: categoriaActiva === cat }]" @click="cambiarCategoria(cat)">
-            {{ cat }}
-          </button>
-        </div>
 
         <div class="grid-layout">
           <!-- ZONA IZQUIERDA: CATÁLOGO CON ACORDEÓN -->
@@ -241,6 +244,12 @@ const enviarSolicitud = async () => {
                   </div>
                   <div class="caja-gris-wiki">
                     <div v-if="inst.ultimaCalibracion"><strong>- {{ $t('instrumentacion.ultimaCalibracion') }}:</strong> {{ inst.ultimaCalibracion }}</div>
+                    <div v-if="componentes(inst).length" class="gabia">
+                      <strong>🔗 {{ $t('instrumentacion.gabia', { n: componentes(inst).length }) }}</strong>
+                      <ul>
+                        <li v-for="c in componentes(inst)" :key="c.id">{{ c.nombre }}<span v-if="c.marca" class="marca-wiki">({{ c.marca }})</span></li>
+                      </ul>
+                    </div>
                     
                     <button class="btn-acordeon" :aria-expanded="instrumentoExpandido === inst.id" @click="toggleAcordeon(inst.id)">
                       <span v-if="instrumentoExpandido === inst.id">▲ {{ $t('instrumentacion.ocultarInfo') }}</span>
@@ -259,6 +268,12 @@ const enviarSolicitud = async () => {
                         <div v-else>{{ $t('instrumentacion.sinParametros') }}</div>
                       </div>
                       
+                      <div v-for="c in componentes(inst)" :key="c.id" class="bloque-info-wiki componente-wiki">
+                        <h4>{{ c.nombre }}<span v-if="c.marca" class="marca-wiki">({{ c.marca }})</span></h4>
+                        <div v-if="c.descripcionCompleta" class="texto-wiki" v-html="limpiarHtml(c.descripcionCompleta)"></div>
+                        <div v-if="c.parametros" class="texto-wiki" v-html="limpiarHtml(c.parametros)"></div>
+                      </div>
+
                       <button class="btn-acordeon btn-cerrar-acordeon" @click="toggleAcordeon(inst.id)">
                         ▲ {{ $t('instrumentacion.ocultarInfo') }}
                       </button>
@@ -280,6 +295,10 @@ const enviarSolicitud = async () => {
                 <span v-else :class="['badge-grande', equipoSeleccionado.estado.toLowerCase().replace(' ', '-')]">
                   {{ equipoSeleccionado.estado }}
                 </span>
+              </div>
+              <div v-if="componentes(equipoSeleccionado).length" class="aviso-gabia">
+                🔗 {{ $t('instrumentacion.gabiaAviso') }}
+                <ul><li v-for="c in componentes(equipoSeleccionado)" :key="c.id">{{ c.nombre }}</li></ul>
               </div>
               <p v-if="equipoSeleccionado.prestadoHasta" class="aviso-prestamo">{{ $t('instrumentacion.avisoPrestamo', { fecha: fechaLocal(equipoSeleccionado.prestadoHasta) }) }}</p>
               
@@ -359,6 +378,12 @@ const enviarSolicitud = async () => {
 </template>
 
 <style scoped>
+.gabia { margin-top: 6px; font-family: system-ui, -apple-system, sans-serif; }
+.gabia ul { margin: 4px 0 0; padding-left: 20px; }
+.gabia li { margin: 1px 0; }
+.componente-wiki { border-top: 1px dashed #ddd; padding-top: 10px; }
+.aviso-gabia { background: #eaf3fb; color: #012169; border-left: 3px solid #0086c0; padding: 8px 12px; border-radius: 4px; font-size: 0.9rem; margin: 0 0 15px; }
+.aviso-gabia ul { margin: 4px 0 0; padding-left: 20px; }
 .bloque-doc { background: #f4f7f9; border-left: 4px solid #0086c0; border-radius: 6px; padding: 10px 14px; margin: 12px 0; font-size: 0.85rem; color: #333; }
 .bloque-doc h4 { margin: 0 0 6px; color: #012169; font-size: 0.95rem; }
 .bloque-doc ol { margin: 0; padding-left: 18px; line-height: 1.5; }

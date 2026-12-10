@@ -371,6 +371,53 @@ def conectar_bd():
     conexion.row_factory = sqlite3.Row 
     return conexion
 
+# Instruments que van junts (p. ex. la gàbia del CTD amb els seus sensors): cada
+# component té grupo_id = l'instrument principal. Es mostren, es presten i es
+# reserven tots junts a través del principal.
+def crear_columna_grupo_instrumentos():
+    conexion = conectar_bd()
+    if conexion.execute("SELECT 1 FROM sqlite_master WHERE name = 'instrumentos'").fetchone():
+        columnas = [f['name'] for f in conexion.execute('PRAGMA table_info(instrumentos)')]
+        if 'grupo_id' not in columnas:
+            try:
+                conexion.execute('ALTER TABLE instrumentos ADD COLUMN grupo_id INTEGER REFERENCES instrumentos(id)')
+                conexion.commit()
+            except sqlite3.OperationalError:
+                pass  # l'altre procés de gunicorn l'ha afegit alhora
+    conexion.close()
+
+
+crear_columna_grupo_instrumentos()
+
+
+def familia_instrumento(conexion, instrumento_id):
+    """Ids de l'instrument principal i de tots els seus components."""
+    fila = conexion.execute('SELECT id, grupo_id FROM instrumentos WHERE id = ?', (instrumento_id,)).fetchone()
+    if not fila:
+        return {instrumento_id}
+    principal = fila['grupo_id'] or fila['id']
+    return {principal} | {f['id'] for f in conexion.execute(
+        'SELECT id FROM instrumentos WHERE grupo_id = ?', (principal,))}
+
+
+def validar_grupo(conexion, datos, id_actual=None):
+    """grupo_id vàlid (o None): ha d'existir, no ser ell mateix ni un altre component,
+    i un instrument que ja té components no pot passar a ser-ne un."""
+    valor = datos.get('grupo_id')
+    if valor in (None, '', 0, '0'):
+        return None, None
+    try:
+        grupo_id = int(valor)
+    except (TypeError, ValueError):
+        return None, "Grupo no válido"
+    fila = conexion.execute('SELECT id, grupo_id FROM instrumentos WHERE id = ?', (grupo_id,)).fetchone()
+    if not fila or grupo_id == id_actual or fila['grupo_id']:
+        return None, "Grupo no válido"
+    if id_actual and conexion.execute('SELECT 1 FROM instrumentos WHERE grupo_id = ?', (id_actual,)).fetchone():
+        return None, "Este instrumento ya tiene componentes"
+    return grupo_id, None
+
+
 # Ruta principal: GET para leer, POST para escribir
 @app.route('/api/instrumentos', methods=['GET', 'POST'])
 def gestionar_instrumentos():
@@ -386,7 +433,14 @@ def gestionar_instrumentos():
                 "SELECT instrumento_id, MAX(fin) AS hasta FROM reservas WHERE recurso = 'instrument' "
                 "AND inicio <= ? AND fin >= ? GROUP BY instrumento_id", (hoy, hoy))}
             conexion.close()
-            lista_instrumentos = [dict(fila, prestado_hasta=prestados.get(fila['id'])) for fila in instrumentos]
+            # Si es presta la gàbia (o algun component), està en préstec tot el grup
+            principal = {f['id']: f['grupo_id'] or f['id'] for f in instrumentos}
+            por_grupo = {}
+            for iid, hasta in prestados.items():
+                g = principal.get(iid, iid)
+                por_grupo[g] = max(por_grupo.get(g, hasta), hasta)
+            lista_instrumentos = [dict(fila, prestado_hasta=por_grupo.get(principal[fila['id']]))
+                                  for fila in instrumentos]
             return jsonify(lista_instrumentos)
         except Exception as e:
             return jsonify({"error": str(e)}), 500
@@ -397,14 +451,19 @@ def gestionar_instrumentos():
             return jsonify({"error": "No autorizado"}), 401
         try:
             nuevo_equipo = request.json
+            conexion = conectar_bd()
+            grupo_id, error = validar_grupo(conexion, nuevo_equipo)
+            conexion.close()
+            if error:
+                return jsonify({"error": error}), 400
             
             conexion = conectar_bd()
             cursor = conexion.cursor()
             
             cursor.execute('''
                 INSERT INTO instrumentos 
-                (categoria, subcategoria, nombre, marca, estado, ultima_calibracion, descripcion, parametros_tecnicos, numero_serie)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (categoria, subcategoria, nombre, marca, estado, ultima_calibracion, descripcion, parametros_tecnicos, numero_serie, grupo_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 nuevo_equipo.get('categoria', 'Física'),
                 nuevo_equipo.get('subcategoria', 'General'),
@@ -414,7 +473,8 @@ def gestionar_instrumentos():
                 nuevo_equipo.get('ultima_calibracion', ''),
                 nuevo_equipo.get('descripcion', ''),
                 nuevo_equipo.get('parametros_tecnicos', ''),
-                nuevo_equipo.get('numero_serie', '')
+                nuevo_equipo.get('numero_serie', ''),
+                grupo_id
             ))
             
             conexion.commit()
@@ -435,6 +495,7 @@ def modificar_instrumento(id):
     if request.method == 'DELETE':
         conn = conectar_bd()
         cursor = conn.cursor()
+        cursor.execute('UPDATE instrumentos SET grupo_id = NULL WHERE grupo_id = ?', (id,))
         cursor.execute('DELETE FROM instrumentos WHERE id = ?', (id,))
         conn.commit()
         conn.close()
@@ -445,12 +506,16 @@ def modificar_instrumento(id):
         try:
             datos = request.json
             conn = conectar_bd()
+            grupo_id, error = validar_grupo(conn, datos, id)
+            if error:
+                conn.close()
+                return jsonify({"error": error}), 400
             cursor = conn.cursor()
             
             cursor.execute('''
                 UPDATE instrumentos 
                 SET nombre = ?, marca = ?, categoria = ?, subcategoria = ?, 
-                    ultima_calibracion = ?, descripcion = ?, parametros_tecnicos = ?, numero_serie = ?
+                    ultima_calibracion = ?, descripcion = ?, parametros_tecnicos = ?, numero_serie = ?, grupo_id = ?
                 WHERE id = ?
             ''', (
                 datos.get('nombre'), 
@@ -461,6 +526,7 @@ def modificar_instrumento(id):
                 datos.get('descripcion'), 
                 datos.get('parametros_tecnicos'),
                 datos.get('numero_serie'), 
+                grupo_id,
                 id
             ))
             
@@ -1343,6 +1409,8 @@ def calcular_avisos(conexion, desde, hasta):
            WHERE r.inicio <= ? AND r.fin >= ? ORDER BY r.inicio, r.id''', (hasta, desde)).fetchall()
     patron = conexion.execute('SELECT id, nombre FROM usuarios WHERE usuario = ? AND activo = 1',
                               (ajustes['patro_pelagia'],)).fetchone()
+    # Instrument principal de cada instrument (els components d'una gàbia van amb el principal)
+    principal_de = {f['id']: f['grupo_id'] or f['id'] for f in conexion.execute('SELECT id, grupo_id FROM instrumentos')}
 
     def laborable(dia):
         return dia not in festius and date.fromisoformat(dia).weekday() < 5
@@ -1366,7 +1434,9 @@ def calcular_avisos(conexion, desde, hasta):
     # 2. El mateix recurs reservat dues vegades els mateixos dies
     for i, a in enumerate(reservas):
         for b in reservas[i + 1:]:
-            if a['recurso'] != b['recurso'] or (a['recurso'] == 'instrument' and a['instrumento_id'] != b['instrumento_id']):
+            if a['recurso'] != b['recurso'] or (a['recurso'] == 'instrument' and
+                                                principal_de.get(a['instrumento_id'], a['instrumento_id']) !=
+                                                principal_de.get(b['instrumento_id'], b['instrumento_id'])):
                 continue
             inicio, fin = max(a['inicio'], b['inicio']), min(a['fin'], b['fin'])
             if inicio > fin:
@@ -1746,13 +1816,15 @@ def ocupacion_publica():
         return jsonify({"error": "Periodo no válido"}), 400
     desde, hasta = desde.isoformat(), hasta.isoformat()
     condiciones, valores = ['recurso = ?', 'inicio <= ?', 'fin >= ?'], [recurso, hasta, desde]
+    conexion = conectar_bd()
     if recurso == 'instrument':
         try:
-            valores.append(int(request.args.get('instrumento_id')))
+            familia = sorted(familia_instrumento(conexion, int(request.args.get('instrumento_id'))))
         except (TypeError, ValueError):
+            conexion.close()
             return jsonify({"error": "Instrumento no válido"}), 400
-        condiciones.append('instrumento_id = ?')
-    conexion = conectar_bd()
+        valores += familia
+        condiciones.append(f"instrumento_id IN ({','.join('?' * len(familia))})")
     filas = conexion.execute(f'SELECT inicio, fin FROM reservas WHERE {" AND ".join(condiciones)}', valores).fetchall()
     conexion.close()
     dias = sorted({d for f in filas for d in dias_entre(max(f['inicio'], desde), min(f['fin'], hasta))})
@@ -3783,7 +3855,7 @@ def buscar():
                     texto_plano(i['parametros_tecnicos'])):
             resultados.append({'tipo': 'instrumento', 'id': i['id'], 'titulo': i['nombre'],
                                'extracto': extracto(' '.join([i['marca'] or '', i['descripcion'] or '', texto_plano(i['parametros_tecnicos'])]), palabras),
-                               'enlace': f"/servicios/instrumentacion?i={i['id']}"})
+                               'enlace': f"/servicios/instrumentacion?i={i['grupo_id'] or i['id']}"})
 
     for e in conexion.execute('SELECT * FROM equipo WHERE visible = 1 ORDER BY orden'):
         cargo = e[f'cargo_{idioma}'] if f'cargo_{idioma}' in e.keys() and e[f'cargo_{idioma}'] else e['cargo_es']

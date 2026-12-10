@@ -276,7 +276,7 @@ const irA = (id) => {
 const volverDashboard = (destino = 'calendari') => {
   editandoId.value = null
   editandoProyectoId.value = null
-  nuevoEquipo.value = { nombre: '', marca: '', numero_serie: '', categoria: '', subcategoria: '', ultima_calibracion: '', descripcion: '', parametros_tecnicos: '' }
+  nuevoEquipo.value = { nombre: '', marca: '', numero_serie: '', categoria: '', subcategoria: '', ultima_calibracion: '', descripcion: '', parametros_tecnicos: '', grupo_id: '' }
   nuevoProyecto.value = { titulo: '', categoria: '', estado: '', descripcion_corta: '', descripcion_ampliada: '', investigador_principal: '', pit: '', imagen: '',
   descripcion_corta_es: '', descripcion_ampliada_es: '', descripcion_corta_en: '', descripcion_ampliada_en: '', nextcloud: '' }
   seccionActiva.value = typeof destino === 'string' ? destino : 'calendari'
@@ -290,11 +290,22 @@ const cargarParaEditar = (inst) => {
   nuevoEquipo.value = {
     nombre: inst.nombre, marca: inst.marca || '', numero_serie: inst.numero_serie || '',
     categoria: inst.categoria || '', subcategoria: inst.subcategoria || '', ultima_calibracion: inst.ultima_calibracion || '',
-    descripcion: inst.descripcion || '', parametros_tecnicos: inst.parametros_tecnicos || ''
+    descripcion: inst.descripcion || '', parametros_tecnicos: inst.parametros_tecnicos || '', grupo_id: inst.grupo_id || ''
   }
   seccionActiva.value = 'instrumentacion'
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+// Instruments muntats junts: cada instrument principal seguit dels seus components
+const componentesDe = (id) => instrumentos.value.filter(i => i.grupo_id === id)
+const instrumentosOrdenados = computed(() => {
+  const ids = new Set(instrumentos.value.map(i => i.id))
+  const principales = instrumentos.value.filter(i => !i.grupo_id || !ids.has(i.grupo_id))
+  return principales.flatMap(p => [p, ...componentesDe(p.id)])
+})
+// On pot anar l'instrument que s'edita: un principal que no sigui ell mateix (i ell no ha de tenir components)
+const gruposPosibles = computed(() => editandoId.value && componentesDe(editandoId.value).length ? []
+  : instrumentos.value.filter(i => !i.grupo_id && i.id !== editandoId.value))
 
 const guardarInstrumento = async () => {  
   try {
@@ -309,6 +320,8 @@ const guardarInstrumento = async () => {
       alert(editandoId.value ? t('intranet.panel.instrumentoActualizado') : t('intranet.panel.instrumentoRegistrado'))
       volverDashboard('instrumentos')
       cargarInstrumentos()
+    } else {
+      alert((await respuesta.json().catch(() => ({}))).error || t('intranet.comun.errorDesconocido'))
     }
   } catch (error) { console.error(error) }
 }
@@ -533,6 +546,18 @@ const eliminarProyecto = async (id) => {
               <input v-model="nuevoEquipo.ultima_calibracion" type="date" required style="flex: 1;">
             </div>
 
+            <div v-if="gruposPosibles.length" style="grid-column: span 2; margin-bottom: 5px;">
+              <label style="font-size: 0.85rem; font-weight: bold; color: #555;">🔗 {{ $t('intranet.panel.grupo') }}</label>
+              <select v-model="nuevoEquipo.grupo_id" style="width: 100%;">
+                <option value="">{{ $t('intranet.panel.grupoNinguno') }}</option>
+                <option v-for="g in gruposPosibles" :key="g.id" :value="g.id">{{ g.nombre }}{{ g.numero_serie ? ` (${g.numero_serie})` : '' }}</option>
+              </select>
+              <small style="color: #666;">{{ $t('intranet.panel.grupoAyuda') }}</small>
+            </div>
+            <div v-else-if="editandoId && componentesDe(editandoId).length" style="grid-column: span 2; margin-bottom: 5px; color: #012169;">
+              🔗 {{ $t('intranet.panel.esGabia', { n: componentesDe(editandoId).length }) }}
+            </div>
+
             <div style="grid-column: span 2; margin-top: 10px;">
               <label style="font-weight: bold; color: #333;">{{ $t('intranet.panel.descripcionTecnica') }}</label>
               <div style="background: white; border-radius: 4px; border: 1px solid #ddd;">
@@ -661,9 +686,12 @@ const eliminarProyecto = async (id) => {
           </div>
           <div class="tabla-scroll">
             <table class="tabla-instrumentos">
-              <tr v-for="inst in instrumentos" :key="inst.id">
+              <tr v-for="inst in instrumentosOrdenados" :key="inst.id" :class="{ 'fila-componente': inst.grupo_id }">
                 <td>
-                  <strong>{{ inst.nombre }}</strong> <br>
+                  <span v-if="inst.grupo_id" class="marca-componente">↳ </span>
+                  <strong>{{ inst.nombre }}</strong>
+                  <span v-if="componentesDe(inst.id).length" class="etiqueta-gabia">🔗 {{ $t('intranet.panel.esGabiaCurt', { n: componentesDe(inst.id).length }) }}</span>
+                  <br>
                   <small>{{ inst.marca }}</small>
                   <span v-if="inst.numero_serie" style="color: #d32f2f; font-size: 0.85em; margin-left: 10px; background: #ffebee; padding: 2px 6px; border-radius: 4px;">
                     🔒 SN: {{ inst.numero_serie }}
@@ -690,6 +718,10 @@ const eliminarProyecto = async (id) => {
 
 .tabla-instrumentos { width: 100%; border-collapse: collapse; background: white; }
 .tabla-instrumentos td { padding: 15px; border-bottom: 1px solid #eee; vertical-align: middle; }
+.tabla-instrumentos .fila-componente td { padding-top: 8px; padding-bottom: 8px; background: #f7fafd; }
+.tabla-instrumentos .fila-componente td:first-child { padding-left: 38px; }
+.marca-componente { color: #0086c0; font-weight: bold; margin-left: -18px; }
+.etiqueta-gabia { margin-left: 8px; background: #eaf3fb; color: #012169; border-radius: 10px; padding: 1px 8px; font-size: 0.8em; white-space: nowrap; }
 .btn-delete { background: #d9534f; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
 .btn-edit { background: #0086c0; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
 
