@@ -110,22 +110,37 @@ const cambiarMes = (dir) => {
   if (nuevoMes > 11) { nuevoMes = 0; anioActual.value++ }
   else if (nuevoMes < 0) { nuevoMes = 11; anioActual.value-- }
   mesActual.value = nuevoMes
-  diasSeleccionados.value = []
 }
 
-const esOcupado = (n) => ocupados.value.has(
-  `${anioActual.value}-${String(mesActual.value + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`)
+// Dia n del mes que es veu, com AAAA-MM-DD. Els dies triats es guarden així, de manera
+// que se'n poden triar de mesos diferents (saltejats) i no s'esborren en canviar de mes.
+const isoDia = (n) => `${anioActual.value}-${String(mesActual.value + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`
+const esOcupado = (n) => ocupados.value.has(isoDia(n))
+const esSeleccionado = (n) => diasSeleccionados.value.includes(isoDia(n))
 const toggleDia = (n) => {
     if (esOcupado(n)) return
-    const i = diasSeleccionados.value.indexOf(n)
-    i > -1 ? diasSeleccionados.value.splice(i, 1) : diasSeleccionados.value.push(n)
+    const i = diasSeleccionados.value.indexOf(isoDia(n))
+    i > -1 ? diasSeleccionados.value.splice(i, 1) : diasSeleccionados.value.push(isoDia(n))
 }
 
-const diasOrdenadosTexto = computed(() => [...diasSeleccionados.value].sort((a, b) => a - b).join(', '))
+// Dies triats en format AAAA-MM-DD, ordenats (per passar-los al calendari des de la intranet)
+const diasIso = () => [...diasSeleccionados.value].sort()
 
-// Dies triats en format AAAA-MM-DD (per passar-los al calendari des de la intranet)
-const diasIso = () => [...diasSeleccionados.value].sort((a, b) => a - b)
-  .map(n => `${anioActual.value}-${String(mesActual.value + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`)
+// Els dies seguits s'ajunten en trams: «3–5 de desembre de 2026; 14 de gener de 2027»
+const tramosDias = () => {
+  const tramos = []
+  for (const d of diasIso()) {
+    const f = new Date(`${d}T12:00:00`)
+    const ultim = tramos[tramos.length - 1]
+    if (ultim && Math.round((f - ultim[1]) / 86400000) === 1) ultim[1] = f
+    else tramos.push([f, f])
+  }
+  return tramos
+}
+const textoFechas = computed(() => {
+  const formato = new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric' })
+  return tramosDias().map(([a, b]) => a.getTime() === b.getTime() ? formato.format(a) : formato.formatRange(a, b)).join('; ')
+})
 
 // ---------- Document de préstec ----------
 // Es genera aquí mateix, amb les dades de qui el demana. L'ha de signar digitalment
@@ -163,7 +178,7 @@ const generarDocumento = async () => {
     [t('instrumentacion.doc.numeroSerie'), eq.numeroSerie || '—'],
     ...(componentes(eq).length ? [[t('instrumentacion.doc.componentes'),
       componentes(eq).map(c => `${c.nombre}${c.numeroSerie ? ' (S/N ' + c.numeroSerie + ')' : ''}`).join('; ')]] : []),
-    [t('instrumentacion.doc.fechas'), diasIso().map(d => d.split('-').reverse().join('/')).join(', ')]
+    [t('instrumentacion.doc.fechas'), `${textoFechas.value} (${t('instrumentacion.doc.totalDias', { n: diasSeleccionados.value.length })})`]
   ]
   for (const [k, v] of campos) linea(`${k}: ${v}`, { espai: 2 })
   y += 3
@@ -191,7 +206,7 @@ const enviarSolicitud = async () => {
   }
   const instrumento = equipoSeleccionado.value.nombre
   const comps = componentes(equipoSeleccionado.value)
-  const dias = t('instrumentacion.correo.diasValor', { dias: diasOrdenadosTexto.value, mes: nombreMes.value })
+  const dias = `${textoFechas.value} (${t('instrumentacion.doc.totalDias', { n: diasSeleccionados.value.length })})`
   const institucion = institucionInvestigador.value.trim()
   const cuerpo = (
     `${t('instrumentacion.correo.saludo')}\n\n` +
@@ -312,11 +327,16 @@ const enviarSolicitud = async () => {
                 </div>
 
                 <div class="grid-dias">
-                  <div v-for="n in diasEnMes" :key="n" @click="toggleDia(n)" :class="['dia', { ocupado: esOcupado(n), seleccionado: diasSeleccionados.includes(n), disponible: !esOcupado(n), hoy: esHoyInstr(n) }]">
+                  <div v-for="n in diasEnMes" :key="n" @click="toggleDia(n)" :class="['dia', { ocupado: esOcupado(n), seleccionado: esSeleccionado(n), disponible: !esOcupado(n), hoy: esHoyInstr(n) }]">
                     {{ n }}
                   </div>
                 </div>
                 <p class="leyenda">{{ $t('instrumentacion.leyenda') }}</p>
+                <div v-if="diasSeleccionados.length" class="dias-elegidos">
+                  <strong>{{ $t('instrumentacion.diasElegidos', { n: diasSeleccionados.length }) }}</strong> {{ textoFechas }}
+                  <button type="button" class="btn-limpiar" @click="diasSeleccionados = []">{{ $t('instrumentacion.limpiarDias') }}</button>
+                  <small>{{ $t('instrumentacion.diasVariosMeses') }}</small>
+                </div>
               </div>
 
               <form class="formulario-reserva" @submit.prevent="enviarSolicitud">
@@ -378,6 +398,9 @@ const enviarSolicitud = async () => {
 </template>
 
 <style scoped>
+.dias-elegidos { margin-top: 10px; background: #f0f7e6; border-left: 3px solid #8cc63f; border-radius: 4px; padding: 8px 12px; font-size: 0.88rem; color: #012169; line-height: 1.5; }
+.dias-elegidos small { display: block; color: #666; margin-top: 4px; }
+.btn-limpiar { margin-left: 6px; background: none; border: none; color: #c62828; cursor: pointer; font-size: 0.8rem; text-decoration: underline; padding: 0; }
 .gabia { margin-top: 6px; font-family: system-ui, -apple-system, sans-serif; }
 .gabia ul { margin: 4px 0 0; padding-left: 20px; }
 .gabia li { margin: 1px 0; }
