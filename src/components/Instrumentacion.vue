@@ -5,6 +5,9 @@ import { limpiarHtml } from '../utils/limpiarHtml'
 import { useSolicitud } from '../composables/useSolicitud'
 import DatosSolicitante from './DatosSolicitante.vue'
 import EstadoSolicitud from './EstadoSolicitud.vue'
+import logoAzulCa from '../assets/logos/logo-sio-azul-ca.png'
+import logoAzulEs from '../assets/logos/logo-sio-azul-es.png'
+import logoAzulEn from '../assets/logos/logo-sio-azul-en.png'
 
 const { t, tm, rt, locale } = useI18n()
 
@@ -155,6 +158,18 @@ const generarDocumento = async () => {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
   const M = 20, ANCHO = 170
   let y = 22
+  // Logotip del SIO (blau, en l'idioma de la web) a la capçalera
+  let ambLogo = false
+  try {
+    const url = { ca: logoAzulCa, es: logoAzulEs, en: logoAzulEn }[locale.value] || logoAzulEs
+    const blob = await (await fetch(url)).blob()
+    const dades = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob) })
+    const mida = pdf.getImageProperties(dades), alt = 16
+    pdf.addImage(dades, 'PNG', M, 10, alt * mida.width / mida.height, alt)
+    ambLogo = true
+  } catch { /* sense logotip si no es pot carregar */ }
+  const yLinia = ambLogo ? 30 : 14
+  if (ambLogo) y = 38
   const linea = (texto, { mida = 10, negreta = false, espai = 5 } = {}) => {
     pdf.setFont('helvetica', negreta ? 'bold' : 'normal'); pdf.setFontSize(mida)
     for (const l of pdf.splitTextToSize(texto, ANCHO)) {
@@ -165,7 +180,7 @@ const generarDocumento = async () => {
   }
   const eq = equipoSeleccionado.value
   const hoyTexto = new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
-  pdf.setDrawColor(1, 33, 105); pdf.setLineWidth(0.8); pdf.line(M, 14, M + ANCHO, 14)
+  pdf.setDrawColor(1, 33, 105); pdf.setLineWidth(0.8); pdf.line(M, yLinia, M + ANCHO, yLinia)
   linea(t('instrumentacion.doc.organismo'), { mida: 9, espai: 3 })
   linea(t('instrumentacion.doc.titulo'), { mida: 15, negreta: true, espai: 6 })
   linea(t('instrumentacion.doc.intro'), { espai: 6 })
