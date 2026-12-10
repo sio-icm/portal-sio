@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import i18n from './i18n'
+import { vigilarVersion } from './utils/versionNueva'
 import Inicio from './components/Inicio.vue'
 
 // Cada sección tiene su propia dirección. Los enlaces usan el nombre de la
@@ -46,5 +47,6 @@ export const actualizarTitulo = (ruta) => {
 }
 
 router.afterEach(actualizarTitulo)
+vigilarVersion(router)
 
 export default router
