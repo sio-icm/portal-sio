@@ -696,9 +696,8 @@ export default {
         titulo: "Mantenimiento de la boya del Somorrostro: la sacamos del agua para revisar sus equipos",
         texto: "Hoy hemos sacado del agua la boya oceanográfica del Somorrostro, fondeada frente a Barcelona desde el 18 de junio, para hacer el mantenimiento de sus equipos. Después de casi seis meses en el mar, el casco cubierto de algas e incrustaciones muestra por qué hace falta: los sensores que miden la temperatura, la salinidad, el pH y las corrientes se ensucian, y hay que limpiarlos, revisarlos y calibrarlos para que los datos sigan siendo fiables. Hemos ido los buceadores, Quim, del ICATMAR, y todo el equipo del Servicio de Ingeniería Oceanográfica. Hemos remolcado la boya con la zódiac hasta el Port Olímpic, la hemos sacado al muelle con un camión grúa y la hemos llevado al ICM, donde ahora haremos el mantenimiento. En el punto de fondeo hemos dejado una boya de respeto, amarilla y con luz, que lo señaliza mientras dure el mantenimiento. Estos días la boya no enviará datos en tiempo real; cuando la volvamos a fondear, podréis volver a seguirlos desde nuestra web.",
         alt: "La boya del Somorrostro colgada de la grúa en el Port Olímpic, con el casco cubierto de incrustaciones",
-        fotos: ["Remolcando la boya con la zódiac desde el punto de fondeo", "La zódiac remolca la boya dentro del Port Olímpic", "La boya amarrada al muelle, con el camión grúa listo para sacarla del agua", "La boya ya en el ICM, lista para limpiarla y revisar sus equipos", "La boya de respeto que señaliza el fondeo mientras dura el mantenimiento"],
-        videoLocal: "Vídeo: mantenimiento de la boya del Somorrostro",
-        enlace: "Ver la boya en tiempo real"
+        fotos: ["Remolcando la boya con la zódiac desde el punto de fondeo", "La zódiac remolca la boya dentro del Port Olímpic", "La boya amarrada al muelle, con el camión grúa listo para sacarla del agua", "La boya colgada de la grúa en el Port Olímpic, con el casco cubierto de incrustaciones", "La boya ya en el ICM, lista para limpiarla y revisar sus equipos", "La boya de respeto que señaliza el fondeo mientras dura el mantenimiento"],
+        videoLocal: "Vídeo: mantenimiento de la boya del Somorrostro"
       },
       {
         titulo: "BLUE Lab: una flota de robots para seguir las olas de calor marinas, de la superficie al fondo",

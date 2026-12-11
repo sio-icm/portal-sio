@@ -696,9 +696,8 @@ export default {
         titulo: "Manteniment de la boia del Somorrostro: la traiem de l'aigua per revisar-ne els equips",
         texto: "Avui hem tret de l'aigua la boia oceanogràfica del Somorrostro, fondejada davant de Barcelona des del 18 de juny, per fer el manteniment dels equips. Després de gairebé sis mesos al mar, el casc cobert d'algues i incrustacions mostra per què cal: els sensors que mesuren la temperatura, la salinitat, el pH i els corrents s'embruten, i cal netejar-los, revisar-los i calibrar-los perquè les dades continuïn sent fiables. Hi hem anat els bussejadors, en Quim, de l'ICATMAR, i tot l'equip del Servei d'Enginyeria Oceanogràfica. Hem remolcat la boia amb la zòdiac fins al Port Olímpic, l'hem treta al moll amb un camió grua i l'hem portada a l'ICM, on ara en farem el manteniment. Al punt de fondeig hi hem deixat una boia de respecte, groga i amb llum, que el senyalitza mentre duri el manteniment. Aquests dies la boia no enviarà dades en temps real; quan la tornem a fondejar, les podreu tornar a seguir des de la nostra web.",
         alt: "La boia del Somorrostro penjada de la grua al Port Olímpic, amb el casc cobert d'incrustacions",
-        fotos: ["Remolcant la boia amb la zòdiac des del punt de fondeig", "La zòdiac remolca la boia dins del Port Olímpic", "La boia amarrada al moll, amb el camió grua a punt per treure-la de l'aigua", "La boia ja a l'ICM, a punt per netejar-la i revisar-ne els equips", "La boia de respecte que senyalitza el fondeig mentre dura el manteniment"],
-        videoLocal: "Vídeo: manteniment de la boia del Somorrostro",
-        enlace: "Veure la boia en temps real"
+        fotos: ["Remolcant la boia amb la zòdiac des del punt de fondeig", "La zòdiac remolca la boia dins del Port Olímpic", "La boia amarrada al moll, amb el camió grua a punt per treure-la de l'aigua", "La boia penjada de la grua al Port Olímpic, amb el casc cobert d'incrustacions", "La boia ja a l'ICM, a punt per netejar-la i revisar-ne els equips", "La boia de respecte que senyalitza el fondeig mentre dura el manteniment"],
+        videoLocal: "Vídeo: manteniment de la boia del Somorrostro"
       },
       {
         titulo: "BLUE Lab: una flota de robots per seguir les onades de calor marines, de la superfície al fons",

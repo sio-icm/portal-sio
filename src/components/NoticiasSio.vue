@@ -17,10 +17,9 @@ const noticias = [
   {
     fecha: '2026-12-11', imagen: '/fotos/noticias/somorrostro-manteniment-portada.webp', ampliada: '/fotos/noticias/somorrostro-manteniment-grua.webp',
     galeria: ['/fotos/noticias/somorrostro-manteniment-mar.webp', '/fotos/noticias/somorrostro-manteniment-remolc.webp',
-      '/fotos/noticias/somorrostro-manteniment-moll.webp', '/fotos/noticias/somorrostro-manteniment-icm.webp',
-      '/fotos/noticias/somorrostro-boia-respecte.webp'],
-    videoLocal: '/fotos/noticias/somorrostro-manteniment.mp4',
-    enlace: '/boiasomorrostro'
+      '/fotos/noticias/somorrostro-manteniment-moll.webp', '/fotos/noticias/somorrostro-manteniment-grua.webp',
+      '/fotos/noticias/somorrostro-manteniment-icm.webp', '/fotos/noticias/somorrostro-boia-respecte.webp'],
+    videoLocal: '/fotos/noticias/somorrostro-manteniment.mp4', videoEnGaleria: true
   },
   {
     fecha: '2026-12-01', imagen: '/fotos/noticias/bluelab-silver2.webp', ampliada: '/fotos/noticias/bluelab-silver2.webp',
@@ -114,7 +113,7 @@ const backgroundStyle = computed(() => {
         <div class="fecha-noticia"><time :datetime="noticias[abierta].fecha">{{ formatoFecha(noticias[abierta].fecha) }}</time></div>
         <h3 :id="'titulo-noticia-' + abierta">{{ $t(`noticias.lista[${abierta}].titulo`) }}</h3>
         <p class="texto-noticia">{{ $t(`noticias.lista[${abierta}].texto`) }}</p>
-        <video v-if="noticias[abierta].videoLocal" class="video-noticia" :src="noticias[abierta].videoLocal" controls preload="metadata" playsinline
+        <video v-if="noticias[abierta].videoLocal && !noticias[abierta].videoEnGaleria" class="video-noticia" :src="noticias[abierta].videoLocal" controls preload="metadata" playsinline
           :aria-label="$t(`noticias.lista[${abierta}].videoLocal`)" :title="$t(`noticias.lista[${abierta}].videoLocal`)"
           @error="$event.target.style.display = 'none'"></video>
         <p v-if="noticias[abierta].videoLocal && noticias[abierta].videoTexto" class="texto-video">{{ $t(`noticias.lista[${abierta}].videoTexto`) }}</p>
@@ -122,7 +121,11 @@ const backgroundStyle = computed(() => {
           <a v-if="noticias[abierta].enlace" :href="noticias[abierta].enlace" target="_blank" rel="noopener" class="enlace-noticia">{{ $t(`noticias.lista[${abierta}].enlace`) }} ↗</a>
           <a v-if="noticias[abierta].video" :href="noticias[abierta].video" target="_blank" rel="noopener" class="enlace-noticia">▶ {{ $t(`noticias.lista[${abierta}].video`) }}</a>
         </div>
-        <div v-if="noticias[abierta].galeria" class="galeria-noticia">
+        <div v-if="noticias[abierta].galeria" class="galeria-noticia" :class="{ 'amb-video': noticias[abierta].videoEnGaleria }">
+          <!-- Vídeo vertical dins de la galeria (ocupa dues files), sense espais en blanc -->
+          <video v-if="noticias[abierta].videoEnGaleria" class="video-galeria" :src="noticias[abierta].videoLocal" controls preload="metadata" playsinline
+            :aria-label="$t(`noticias.lista[${abierta}].videoLocal`)" :title="$t(`noticias.lista[${abierta}].videoLocal`)"
+            @error="$event.target.style.display = 'none'"></video>
           <a v-for="(foto, j) in noticias[abierta].galeria" :key="foto" :href="foto" target="_blank" rel="noopener">
             <img :src="foto" :alt="$t(`noticias.lista[${abierta}].fotos[${j}]`)" loading="lazy">
           </a>
@@ -188,6 +191,9 @@ const backgroundStyle = computed(() => {
 .galeria-noticia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 18px 30px 0; }
 .galeria-noticia img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; transition: opacity 0.2s; }
 .galeria-noticia a:hover img { opacity: 0.85; }
+/* Galeria amb el vídeo vertical: 4 columnes, el vídeo ocupa dues files a l'esquerra */
+.galeria-noticia.amb-video { grid-template-columns: repeat(4, 1fr); padding-bottom: 24px; }
+.video-galeria { grid-row: span 2; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: #000; display: block; }
 
 @media (max-width: 768px) {
   .contenido-noticias { padding-top: 150px; }
@@ -196,6 +202,7 @@ const backgroundStyle = computed(() => {
   .tarjeta-noticia h3, .modal-noticia h3, .texto-noticia, .fecha-noticia { padding-left: 18px; padding-right: 18px; }
   .leer-mas, .enlaces-noticia { margin-left: 18px; margin-right: 18px; }
   .galeria-noticia { padding: 14px 18px 0; }
+  .galeria-noticia.amb-video { grid-template-columns: repeat(2, 1fr); padding-bottom: 18px; }
   .video-noticia { max-width: calc(100% - 36px); }
 }
 </style>

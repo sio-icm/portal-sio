@@ -696,9 +696,8 @@ export default {
         titulo: "Somorrostro buoy maintenance: taking it out of the water to service its equipment",
         texto: "Today we took the Somorrostro oceanographic buoy, moored off Barcelona since 18 June, out of the water to service its equipment. After almost six months at sea, its hull covered in algae and fouling shows why this is needed: the sensors that measure temperature, salinity, pH and currents get dirty, and they must be cleaned, checked and calibrated so the data stay reliable. The divers, Quim from ICATMAR and the whole Oceanographic Engineering Service team took part. We towed the buoy with the RIB to Port Olímpic, lifted it onto the quay with a crane truck and brought it to the ICM, where we will now carry out the maintenance. A yellow, lit marker buoy has been left at the mooring site to mark it while the maintenance lasts. During these days the buoy will not send real-time data; once it is moored again, you will be able to follow them on our website.",
         alt: "The Somorrostro buoy hanging from the crane at Port Olímpic, its hull covered in fouling",
-        fotos: ["Towing the buoy with the RIB from the mooring site", "The RIB tows the buoy inside Port Olímpic", "The buoy moored at the quay, with the crane truck ready to lift it out of the water", "The buoy at the ICM, ready to be cleaned and have its equipment checked", "The marker buoy that marks the mooring site during the maintenance"],
-        videoLocal: "Video: Somorrostro buoy maintenance",
-        enlace: "See the buoy in real time"
+        fotos: ["Towing the buoy with the RIB from the mooring site", "The RIB tows the buoy inside Port Olímpic", "The buoy moored at the quay, with the crane truck ready to lift it out of the water", "The buoy hanging from the crane at Port Olímpic, its hull covered in fouling", "The buoy at the ICM, ready to be cleaned and have its equipment checked", "The marker buoy that marks the mooring site during the maintenance"],
+        videoLocal: "Video: Somorrostro buoy maintenance"
       },
       {
         titulo: "BLUE Lab: a robotic fleet to watch marine heatwaves from surface to depth",
