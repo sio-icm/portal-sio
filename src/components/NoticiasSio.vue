@@ -15,6 +15,14 @@ const { locale } = useI18n()
 // (su descripción: noticias.lista[i].videoLocal).
 const noticias = [
   {
+    fecha: '2026-12-11', imagen: '/fotos/noticias/somorrostro-manteniment-portada.webp', ampliada: '/fotos/noticias/somorrostro-manteniment-grua.webp',
+    galeria: ['/fotos/noticias/somorrostro-manteniment-mar.webp', '/fotos/noticias/somorrostro-manteniment-remolc.webp',
+      '/fotos/noticias/somorrostro-manteniment-moll.webp', '/fotos/noticias/somorrostro-manteniment-icm.webp',
+      '/fotos/noticias/somorrostro-boia-respecte.webp'],
+    videoLocal: '/fotos/noticias/somorrostro-manteniment.mp4',
+    enlace: '/boiasomorrostro'
+  },
+  {
     fecha: '2026-12-01', imagen: '/fotos/noticias/bluelab-silver2.webp', ampliada: '/fotos/noticias/bluelab-silver2.webp',
     galeria: ['/fotos/noticias/bluelab-blueboat.webp', '/fotos/noticias/bluelab-seabots.webp', '/fotos/noticias/bluelab-dataxplorer.webp',
       '/fotos/noticias/bluelab-lander.webp'],
@@ -107,7 +115,8 @@ const backgroundStyle = computed(() => {
         <h3 :id="'titulo-noticia-' + abierta">{{ $t(`noticias.lista[${abierta}].titulo`) }}</h3>
         <p class="texto-noticia">{{ $t(`noticias.lista[${abierta}].texto`) }}</p>
         <video v-if="noticias[abierta].videoLocal" class="video-noticia" :src="noticias[abierta].videoLocal" controls preload="metadata" playsinline
-          :aria-label="$t(`noticias.lista[${abierta}].videoLocal`)" :title="$t(`noticias.lista[${abierta}].videoLocal`)"></video>
+          :aria-label="$t(`noticias.lista[${abierta}].videoLocal`)" :title="$t(`noticias.lista[${abierta}].videoLocal`)"
+          @error="$event.target.style.display = 'none'"></video>
         <p v-if="noticias[abierta].videoLocal && noticias[abierta].videoTexto" class="texto-video">{{ $t(`noticias.lista[${abierta}].videoTexto`) }}</p>
         <div v-if="noticias[abierta].enlace || noticias[abierta].video || noticias[abierta].enlaces" class="enlaces-noticia">
           <a v-if="noticias[abierta].enlace" :href="noticias[abierta].enlace" target="_blank" rel="noopener" class="enlace-noticia">{{ $t(`noticias.lista[${abierta}].enlace`) }} ↗</a>
