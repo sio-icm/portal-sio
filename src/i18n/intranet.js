@@ -994,6 +994,7 @@ export default {
     nuevaCarpeta: { ca: 'Nova carpeta', es: 'Nueva carpeta', en: 'New folder' },
     nombreCarpeta: { ca: 'Nom de la carpeta nova (es crearà dins de la carpeta on ets):', es: 'Nombre de la carpeta nueva (se creará dentro de la carpeta en la que estás):', en: 'Name of the new folder (created inside the current folder):' },
     borrarCarpeta: { ca: 'Esborrar la carpeta', es: 'Borrar la carpeta', en: 'Delete folder' },
+    descartarCanvis: { ca: 'Sortir sense desar? Es perdran els canvis que has fet en aquesta pàgina.', es: '¿Salir sin guardar? Se perderán los cambios que has hecho en esta página.', en: 'Leave without saving? The changes you made to this page will be lost.' },
     confirmarBorrarCarpeta: { ca: 'Esborrar la carpeta buida «{carpeta}»?', es: '¿Borrar la carpeta vacía «{carpeta}»?', en: 'Delete the empty folder «{carpeta}»?' },
     carpetaVacia: { ca: 'Aquesta carpeta és buida. Hi pots crear pàgines amb «Nova pàgina» o subcarpetes amb «Nova carpeta».', es: 'Esta carpeta está vacía. Puedes crear páginas con «Nueva página» o subcarpetas con «Nueva carpeta».', en: 'This folder is empty. Create pages with «New page» or subfolders with «New folder».' },
     sinIntro: { ca: "Aquesta carpeta encara no té introducció.", es: 'Esta carpeta todavía no tiene introducción.', en: 'This folder has no introduction yet.' },

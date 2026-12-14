@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import EditorRico from './EditorRico.vue'
 import { traducirError } from '../i18n'
@@ -158,14 +159,51 @@ const COLOR_TIPO = { PDF: '#d93025', DOC: '#1a5fb4', DOCX: '#1a5fb4', XLS: '#1e7
 const colorTipo = (p) => COLOR_TIPO[tipoFicha(p)] || '#6c757d'
 const fechaCorta = (iso) => iso ? new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso.replace(' ', 'T') + 'Z')) : ''
 
-const abrir = async (id) => {
+// Historial del navegador: obrir una pàgina o canviar de carpeta en fa una entrada
+// (?s=documentacion&carpeta=…&doc=…), i la fletxa enrere torna on eres abans
+const router = useRouter()
+const route = useRoute()
+const queryLista = () => ({ s: 'documentacion', ...(carpeta.value ? { carpeta: carpeta.value } : {}) })
+const apuntar = (query) => {
+  if (route.query.s !== 'documentacion') return
+  const desti = router.resolve({ path: '/intranet', query }).fullPath
+  if (desti !== route.fullPath) router.push(desti)
+}
+const abrir = async (id, { historial = true } = {}) => {
   error.value = ''; mensaje.value = ''
   const r = await api(`/api/paginas/${id}`)
   if (!r.ok) return fallo(r)
   pagina.value = await r.json()
   vista.value = 'ver'
   window.scrollTo({ top: 0, behavior: 'smooth' })
+  if (historial) apuntar({ ...queryLista(), doc: String(id) })
 }
+watch(carpeta, () => { if (vista.value === 'lista' && !route.query.doc) apuntar(queryLista()) })
+let rutaAnterior = route.fullPath
+watch(() => route.fullPath, async (ara) => {
+  const q = route.query
+  if (q.s !== 'documentacion') return
+  const anterior = rutaAnterior
+  rutaAnterior = ara
+  const doc = Number(q.doc) || null
+  if (doc && pagina.value?.id === doc && vista.value === 'ver') return
+  if (doc && vista.value === 'editar' && borrador.value?.id === doc) return // l'adreça ja és la de la pàgina que s'edita
+  if (!doc && vista.value === 'lista' && (q.carpeta || null) === carpeta.value) return
+  // Si s'estava editant, primer es demana si es vol perdre el que s'ha escrit
+  if (vista.value === 'editar' && !confirm(t('intranet.paginas.descartarCanvis'))) {
+    rutaAnterior = anterior
+    router.push(anterior)
+    return
+  }
+  carpeta.value = q.carpeta || null
+  if (doc) {
+    if (pagina.value?.id === doc) vista.value = 'ver'
+    else await abrir(doc, { historial: false })
+  } else if (vista.value !== 'lista') {
+    vista.value = 'lista'; pagina.value = null; version.value = null
+    await cargarLista()
+  }
+})
 // Enllaços interns d'una pàgina (#apartat, p. ex. un índex): baixar fins a l'apartat
 const seguirEnlace = (e) => {
   const a = e.target.closest?.('a[href^="#"]')
@@ -175,7 +213,16 @@ const seguirEnlace = (e) => {
   e.preventDefault()
   destino.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-const volver = async () => { vista.value = 'lista'; pagina.value = null; version.value = null; await cargarLista() }
+const volver = async () => {
+  vista.value = 'lista'; pagina.value = null; version.value = null
+  // Si l'entrada d'abans de l'historial ja és aquesta llista, s'hi torna enrere (no se n'afegeix una altra)
+  if (route.query.doc) {
+    const llista = router.resolve({ path: '/intranet', query: queryLista() }).fullPath
+    if (window.history.state?.back === llista) router.back()
+    else apuntar(queryLista())
+  }
+  await cargarLista()
+}
 
 const nueva = () => {
   error.value = ''; mensaje.value = ''

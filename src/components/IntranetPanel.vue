@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { traducirError, traducirValor } from '../i18n'
 import { QuillEditor } from '@vueup/vue-quill'
@@ -249,9 +249,50 @@ const cargarSolicitudesNuevas = async () => {
 const irASolicitudes = () => { destinoInicial.value = {}; seccionActiva.value = 'solicitudes'; avisoSolicitudesCerrado.value = true }
 // Enllaços de la cerca: obrir directament una pàgina, una carpeta, una acta o una secció
 const destinoInicial = ref({})
+// Historial del navegador: cada secció és una entrada (?s=…), perquè la fletxa enrere
+// torni a la secció d'abans i recarregar mantingui on eres. Documentació hi afegeix ?doc / ?carpeta.
+const route = useRoute()
+const SECCIONES_URL = ['solicitudes', 'calendari', 'diario', 'actas', 'informe', 'equipo', 'proyectos', 'instrumentos',
+  'documentacion', 'compras', 'cuenta', 'usuarios', 'instrumentacion', 'proyecto']
+let seccionUrl = null // la secció que hi ha apuntada a l'entrada actual de l'historial
+const queryDocs = () => {
+  const q = new URLSearchParams(window.location.search)
+  return Object.fromEntries(['carpeta', 'doc'].filter(k => q.get(k)).map(k => [k, q.get(k)]))
+}
+const apuntarSeccion = (s, reemplazar = false) => {
+  seccionUrl = s
+  const query = { s, ...(s === 'documentacion' && reemplazar ? queryDocs() : {}) }
+  // D'un formulari a la seva llista: si l'entrada d'abans ja és la llista, s'hi torna enrere
+  const llista = `/intranet?s=${s}`
+  if (!reemplazar && window.history.state?.back === llista && SECCION_DEL_MENU[route.query.s] === s) return router.back()
+  return reemplazar ? router.replace({ path: '/intranet', query }) : router.push({ path: '/intranet', query })
+}
+watch(seccionActiva, (s) => { if (estaLogueado.value && s !== seccionUrl) apuntarSeccion(s) })
+watch(() => route.query.s, (s) => {
+  if (!estaLogueado.value || route.path !== '/intranet') return
+  s = SECCIONES_URL.includes(s) ? s : 'calendari'
+  if (s === seccionUrl) return
+  // Un formulari (en anar endavant) es mostra com la seva llista
+  if (SECCION_DEL_MENU[s]) {
+    seccionUrl = SECCION_DEL_MENU[s]
+    volverDashboard(seccionUrl)
+    router.replace({ path: '/intranet', query: { s: seccionUrl } })
+    return
+  }
+  seccionUrl = s
+  destinoInicial.value = s === 'documentacion' ? { doc: Number(route.query.doc) || null, carpeta: route.query.carpeta || null } : {}
+  if (s === 'documentacion') docsKey.value++
+  if (s === 'proyectos' || s === 'instrumentos') volverDashboard(s)
+  else seccionActiva.value = s
+})
 const aplicarEnlace = () => {
   const q = new URLSearchParams(window.location.search)
-  if (q.get('doc') || q.get('carpeta')) {
+  const s = q.get('s')
+  if (SECCIONES_URL.includes(s) && !SECCION_DEL_MENU[s]) {
+    // Recàrrega o enllaç amb la secció a l'adreça
+    if (s === 'documentacion') { destinoInicial.value = { doc: Number(q.get('doc')) || null, carpeta: q.get('carpeta') || null }; docsKey.value++ }
+    seccionActiva.value = s
+  } else if (q.get('doc') || q.get('carpeta')) {
     destinoInicial.value = { doc: Number(q.get('doc')) || null, carpeta: q.get('carpeta') || null }
     docsKey.value++
     seccionActiva.value = 'documentacion'
@@ -263,11 +304,18 @@ const aplicarEnlace = () => {
     seccionActiva.value = 'actas'
   } else if (['diario', 'calendari', 'compras', 'informe', 'solicitudes'].includes(q.get('seccion'))) {
     seccionActiva.value = q.get('seccion')
-  } else return
-  window.history.replaceState({}, '', window.location.pathname)
+  } else if (SECCION_DEL_MENU[s]) {
+    seccionActiva.value = SECCION_DEL_MENU[s]
+  }
+  apuntarSeccion(seccionActiva.value, true)
 }
 const irA = (id) => {
-  if (id === 'documentacion') docsKey.value++
+  if (id === 'documentacion') {
+    // Torna a l'inici de la documentació (i a l'adreça, sense la pàgina oberta)
+    destinoInicial.value = {}
+    docsKey.value++
+    if (seccionActiva.value === 'documentacion' && (route.query.doc || route.query.carpeta)) router.push({ path: '/intranet', query: { s: 'documentacion' } })
+  }
   if (id === 'proyectos' || id === 'instrumentos') volverDashboard(id)
   else seccionActiva.value = id
   menuAbierto.value = false

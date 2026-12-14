@@ -19,7 +19,9 @@ const noticias = [
     galeria: ['/fotos/noticias/somorrostro-manteniment-mar.webp', '/fotos/noticias/somorrostro-manteniment-remolc.webp',
       '/fotos/noticias/somorrostro-manteniment-moll.webp', '/fotos/noticias/somorrostro-manteniment-grua.webp',
       '/fotos/noticias/somorrostro-manteniment-icm.webp', '/fotos/noticias/somorrostro-boia-respecte.webp'],
-    videoLocal: '/fotos/noticias/somorrostro-manteniment.mp4', videoEnGaleria: true
+    // Fila de vídeos verticals (en ordre): els textos a noticias.lista[i].videos
+    videos: ['/fotos/noticias/somorrostro-2mesos.mp4', '/fotos/noticias/somorrostro-6mesos.mp4',
+      '/fotos/noticias/somorrostro-manteniment.mp4']
   },
   {
     fecha: '2026-12-01', imagen: '/fotos/noticias/bluelab-silver2.webp', ampliada: '/fotos/noticias/bluelab-silver2.webp',
@@ -65,6 +67,12 @@ const nInicial = Number(new URLSearchParams(window.location.search).get('n'))
 const abierta = ref(Number.isInteger(nInicial) && new URLSearchParams(window.location.search).has('n') ? nInicial : null)
 const abrir = (i) => { abierta.value = i }
 const cerrar = () => { abierta.value = null }
+// Relació d'aspecte de cada vídeo de la fila (amplada/alçada), per repartir l'amplada
+const proporcions = ref({})
+const midaVideo = (v, e) => {
+  const { videoWidth: w, videoHeight: h } = e.target
+  if (w && h) proporcions.value = { ...proporcions.value, [v]: w / h }
+}
 const alPulsarTecla = (e) => { if (e.key === 'Escape') cerrar() }
 watch(abierta, (i) => {
   // Mentre la finestra és oberta, la pàgina de sota no es desplaça i Esc la tanca
@@ -120,6 +128,14 @@ const backgroundStyle = computed(() => {
         <div v-if="noticias[abierta].enlace || noticias[abierta].video || noticias[abierta].enlaces" class="enlaces-noticia">
           <a v-if="noticias[abierta].enlace" :href="noticias[abierta].enlace" target="_blank" rel="noopener" class="enlace-noticia">{{ $t(`noticias.lista[${abierta}].enlace`) }} ↗</a>
           <a v-if="noticias[abierta].video" :href="noticias[abierta].video" target="_blank" rel="noopener" class="enlace-noticia">▶ {{ $t(`noticias.lista[${abierta}].video`) }}</a>
+        </div>
+        <!-- Fila de vídeos verticals, l'un al costat de l'altre, amb el seu peu -->
+        <div v-if="noticias[abierta].videos" class="fila-videos">
+          <figure v-for="(v, j) in noticias[abierta].videos" :key="v" :class="{ vertical: proporcions[v] < 1 }">
+            <video :src="v" controls preload="metadata" playsinline @loadedmetadata="midaVideo(v, $event)"
+              :aria-label="$t(`noticias.lista[${abierta}].videos[${j}]`)" @error="$event.target.closest('figure').style.display = 'none'"></video>
+            <figcaption>{{ $t(`noticias.lista[${abierta}].videos[${j}]`) }}</figcaption>
+          </figure>
         </div>
         <div v-if="noticias[abierta].galeria" class="galeria-noticia" :class="{ 'amb-video': noticias[abierta].videoEnGaleria }">
           <!-- Vídeo vertical dins de la galeria (ocupa dues files), sense espais en blanc -->
@@ -193,6 +209,15 @@ const backgroundStyle = computed(() => {
 .galeria-noticia a:hover img { opacity: 0.85; }
 /* Galeria amb el vídeo vertical: 4 columnes, el vídeo ocupa dues files a l'esquerra */
 .galeria-noticia.amb-video { grid-template-columns: repeat(4, 1fr); padding-bottom: 24px; }
+/* Vídeos amb la seva forma: els horitzontals un sobre l'altre a l'esquerra
+   i el vertical a la dreta, de la mateixa alçada que els dos junts */
+.fila-videos { display: grid; grid-template-columns: 1.58fr 1fr; gap: 8px 10px; padding: 18px 30px 0; }
+.fila-videos figure { margin: 0; min-width: 0; grid-column: 1; }
+.fila-videos figure.vertical { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; }
+.fila-videos video { width: 100%; height: auto; border-radius: 6px; background: #000; display: block; }
+.fila-videos figure.vertical video { flex: 1; min-height: 0; object-fit: cover; }
+.fila-videos figcaption { color: #555; font-size: 0.82rem; line-height: 1.35; text-align: center; margin-top: 5px; }
+.fila-videos + .galeria-noticia { padding-top: 10px; padding-bottom: 24px; }
 .video-galeria { grid-row: span 2; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: #000; display: block; }
 
 @media (max-width: 768px) {
@@ -203,6 +228,11 @@ const backgroundStyle = computed(() => {
   .leer-mas, .enlaces-noticia { margin-left: 18px; margin-right: 18px; }
   .galeria-noticia { padding: 14px 18px 0; }
   .galeria-noticia.amb-video { grid-template-columns: repeat(2, 1fr); padding-bottom: 18px; }
+  .fila-videos { padding: 14px 18px 0; gap: 10px; grid-template-columns: 1fr; justify-items: center; }
+  .fila-videos figure, .fila-videos figure.vertical { grid-column: 1; grid-row: auto; width: 100%; }
+  .fila-videos figure.vertical { width: 62%; }
+  .fila-videos figcaption { font-size: 0.72rem; }
+  .fila-videos + .galeria-noticia { padding-bottom: 18px; }
   .video-noticia { max-width: calc(100% - 36px); }
 }
 </style>
