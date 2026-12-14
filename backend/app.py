@@ -2509,7 +2509,10 @@ def crear_tablas_compras():
               ('compras', 'solicitante_id', 'INTEGER REFERENCES usuarios(id)'),  # qui ho demana (pot no ser qui ho apunta)
               ('compras_envios', 'proveedor_id', 'INTEGER REFERENCES compras_proveedores(id)'),
               ('compras_envios', 'proveedor', "TEXT NOT NULL DEFAULT ''"),
-              ('compras_envios', 'proyecto_id', 'INTEGER REFERENCES proyectos(id)'))  # NULL = departament
+              ('compras_envios', 'proyecto_id', 'INTEGER REFERENCES proyectos(id)'),  # NULL = departament
+              # Data d'una petició ja enviada que s'ha tornat a pendents per afegir-hi coses: la petició nova
+              # al proveïdor diu que substitueix aquella ('' = res)
+              ('compras', 'substitueix', "TEXT NOT NULL DEFAULT ''"))
     for tabla, columna, definicion in nuevas:
         if columna not in [f['name'] for f in conexion.execute(f'PRAGMA table_info({tabla})')]:
             try:
@@ -2708,6 +2711,36 @@ def recalcular_envio(conexion, envio_id):
                          (round(sum(importe(f) for f in items), 2), len(items), envio_id))
 
 
+@app.route('/api/compras/envios/<int:id>/reabrir', methods=['POST'])
+@requiere_login
+def reabrir_envio(id):
+    """Torna a pendents una comanda ja enviada a pressupostar (p. ex. per afegir-hi coses). Els articles
+    tornen a la llista (si ja hi ha el mateix pendent, se suma la quantitat) i l'enviament surt de l'historial.
+    Quan es torni a enviar, la petició al proveïdor dirà que substitueix l'anterior."""
+    conexion = conectar_bd()
+    envio = conexion.execute('SELECT * FROM compras_envios WHERE id = ?', (id,)).fetchone()
+    if not envio:
+        conexion.close()
+        return jsonify({"error": "No existe"}), 404
+    anterior = envio['fecha'] if envio['destinatario'] else ''  # només si es va enviar correu al proveïdor
+    for a in conexion.execute('SELECT * FROM compras WHERE envio_id = ? ORDER BY id', (id,)).fetchall():
+        igual = conexion.execute(
+            'SELECT id, cantidad FROM compras WHERE envio_id IS NULL AND proveedor_id IS ? AND proyecto_id IS ? AND '
+            "(CASE WHEN ? != '' THEN lower(referencia) = lower(?) ELSE referencia = '' AND lower(descripcion) = lower(?) END) "
+            'ORDER BY id LIMIT 1', (a['proveedor_id'], a['proyecto_id'], a['referencia'], a['referencia'], a['descripcion'])).fetchone()
+        if igual:
+            conexion.execute('UPDATE compras SET cantidad = ?, substitueix = ? WHERE id = ?',
+                             (min(9999, igual['cantidad'] + a['cantidad']), anterior, igual['id']))
+            conexion.execute('DELETE FROM compras WHERE id = ?', (a['id'],))
+        else:
+            conexion.execute('UPDATE compras SET envio_id = NULL, substitueix = ? WHERE id = ?', (anterior, a['id']))
+    conexion.execute('DELETE FROM compras_envios WHERE id = ?', (id,))
+    conexion.commit()
+    respuesta = resumen_compras(conexion)
+    conexion.close()
+    return jsonify(respuesta)
+
+
 @app.route('/api/compras/<int:id>', methods=['PUT', 'DELETE'])
 @requiere_login
 def modificar_compra(id):
@@ -2812,6 +2845,7 @@ def modificar_proveedor(id):
 
 def texto_peticion(articulos, proveedor, nombre, correo, proyecto=''):
     lineas = []
+    anteriores = sorted({a['substitueix'] for a in articulos if a.get('substitueix')})
     for n, a in enumerate(articulos, 1):
         ref = f"Ref. {a['referencia']}" if a['referencia'] else 'Sin referencia'
         lineas.append(f"{n}. {ref} | Cantidad: {a['cantidad']} | {a['descripcion']}")
@@ -2821,6 +2855,8 @@ def texto_peticion(articulos, proveedor, nombre, correo, proyecto=''):
         "Desde el Servicio de Ingeniería Oceanográfica del Institut de Ciències del Mar (ICM-CSIC) "
         f"les solicitamos una cotización de los siguientes artículos ({proveedor})"
         + (f" para el proyecto {proyecto}" if proyecto else '') + ":\n\n"
+        + (f"Esta solicitud sustituye a la que les enviamos el {' y el '.join(date.fromisoformat(d[:10]).strftime('%d/%m/%Y') for d in anteriores)}: "
+           "hemos añadido artículos. Les rogamos que nos envíen una única oferta con todo.\n\n" if anteriores else '')
         + "\n".join(lineas) +
         "\n\nLes agradeceríamos que en la oferta indicaran el precio unitario, el plazo de entrega "
         "y los gastos de envío, si los hay.\n\n"
@@ -2893,7 +2929,7 @@ def enviar_compras(proveedor_id):
         'INSERT INTO compras_envios (enviado_por, destinatario, total, articulos, proveedor_id, proveedor, proyecto_id)'
         ' VALUES (?, ?, ?, ?, ?, ?, ?)',
         (nombre, destinatario, total, len(articulos), pv['id'], pv['nombre'], proyecto['id'] if proyecto else None))
-    conexion.executemany('UPDATE compras SET envio_id = ? WHERE id = ?', [(cursor.lastrowid, a['id']) for a in articulos])
+    conexion.executemany("UPDATE compras SET envio_id = ?, substitueix = '' WHERE id = ?", [(cursor.lastrowid, a['id']) for a in articulos])
     conexion.commit()
     respuesta = resumen_compras(conexion)
     conexion.close()

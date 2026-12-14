@@ -123,6 +123,12 @@ const borrar = async (f) => {
   if (!confirm(t('intranet.compras.confirmarBorrar', { descripcion: f.descripcion }))) return
   await respuesta(await api(`/api/compras/${f.id}`, { method: 'DELETE' }), t('intranet.comun.borrado'))
 }
+// Tornar a pendents una comanda ja enviada (per afegir-hi coses i tornar-la a enviar sencera)
+const reabrir = async (e) => {
+  const pregunta = t('intranet.compras.confirmarReabrir', { fecha: fecha(e.fecha), proveedor: e.proveedor, n: e.items.length })
+  if (!confirm(pregunta)) return
+  await respuesta(await api(`/api/compras/envios/${e.id}/reabrir`, { method: 'POST' }), t('intranet.compras.reabierta'))
+}
 const borrarDelHistorial = async (f) => {
   if (!confirm(t('intranet.compras.confirmarBorrarHistorial', { descripcion: f.descripcion }))) return
   await respuesta(await api(`/api/compras/${f.id}`, { method: 'DELETE' }), t('intranet.compras.borradoHistorial'))
@@ -346,7 +352,7 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
                   </template>
                   <template v-else>
                     <td>{{ f.pedido_por }}<br><span class="gris">{{ fecha(f.fecha) }}<template v-if="f.usuario_id && f.usuario_id !== f.solicitante_id"> · {{ $t('intranet.compras.apuntadoPor', { nombre: nombreUsuario(f.usuario_id) }) }}</template></span></td>
-                    <td class="desc">{{ f.descripcion }}<br v-if="f.referencia"><span v-if="f.referencia" class="gris">{{ $t('intranet.compras.refCorta') }} {{ f.referencia }}</span></td>
+                    <td class="desc">{{ f.descripcion }}<br v-if="f.referencia"><span v-if="f.referencia" class="gris">{{ $t('intranet.compras.refCorta') }} {{ f.referencia }}</span><br v-if="f.substitueix"><span v-if="f.substitueix" class="ja-demanat">↩️ {{ $t('intranet.compras.jaDemanat', { fecha: fecha(f.substitueix) }) }}</span></td>
                     <td class="num">
                       <span v-if="f.editable" class="cantidad">
                         <button type="button" :disabled="f.cantidad <= 1" :aria-label="$t('intranet.compras.menos')" @click="cambiarCantidad(f, f.cantidad - 1)">−</button>
@@ -386,6 +392,10 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
                 {{ fecha(e.fecha) }} · {{ e.proveedor }} · {{ e.enviado_por }} · {{ $t('intranet.compras.articulos', { n: e.items.length }) }} · {{ euros(e.totalCtx) }}
                 <span class="gris">{{ e.destinatario ? '📧 ' + e.destinatario : $t('intranet.compras.sinCorreoEnviado') }}</span>
               </summary>
+              <p class="reabrir">
+                <button type="button" class="btn-secundario" @click="reabrir(e)">↩️ {{ $t('intranet.compras.reabrir') }}</button>
+                <span class="gris">{{ $t('intranet.compras.reabrirAyuda') }}</span>
+              </p>
               <ul>
                 <li v-for="a in e.items" :key="a.id">
                   <span>{{ a.cantidad }} × {{ a.descripcion }}<span v-if="a.referencia" class="gris"> ({{ a.referencia }})</span>
@@ -518,6 +528,8 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
 .btn-mini.peligro { color: #b02a37; }
 .envio { background: white; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
 .envio summary { cursor: pointer; font-weight: bold; color: #012169; }
+.envio .reabrir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.85rem; }
+.ja-demanat { font-size: 0.78rem; color: #8a5a00; }
 .envio summary .gris { font-weight: normal; font-size: 0.83rem; margin-left: 4px; }
 .envio ul { margin: 8px 0 0; padding-left: 20px; font-size: 0.88rem; }
 .envio li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #e3e8ee; }
