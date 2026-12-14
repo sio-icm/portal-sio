@@ -76,6 +76,17 @@ const tituloVista = computed(() => {
 })
 const resumenes = computed(() => Object.fromEntries(celdas.value.map(c => [c.iso, resumenDia(datos.value, c.iso)])))
 const detalle = computed(() => resumenDia(datos.value, diaSeleccionado.value))
+// Vista «Només les meves»: per organitzar-se un mateix. Amaga les entrades i reserves dels altres
+// (les de tot l'equip, com una reunió general, es continuen veient). Els avisos i el recompte de
+// gent al centre no canvien. La web recorda l'última vista.
+const nomesMeves = ref((() => { try { return localStorage.getItem('sio_cal_vista') === 'meves' } catch { return false } })())
+watch(nomesMeves, (v) => { try { localStorage.setItem('sio_cal_vista', v ? 'meves' : 'equip') } catch { /* res */ } })
+const esMeva = (e) => e.usuario_id === props.sesion.usuario_id || e.usuario_id === null || e.usuario_id === undefined
+const esMevaReserva = (r) => r.usuario_id === props.sesion.usuario_id // les reserves de què ets responsable
+const filtrar = (res) => nomesMeves.value
+  ? { ...res, entradas: res.entradas.filter(esMeva), reservas: res.reservas.filter(esMevaReserva) }
+  : res
+const detalleVisible = computed(() => filtrar(detalle.value))
 // Avisos: els passats ja no surten, i cadascú pot tancar els que ja ha vist (es recorda en
 // aquest navegador). Al detall del dia sí que hi surten tots.
 // Es guarda {clau: dia en què es va tancar}; l'endemà torna a sortir.
@@ -171,9 +182,9 @@ const quiChip = (g) => {
 }
 const chips = (r) => [
   ...agruparEntradas(r.entradas).map(e => ({
-    clave: `e${e.id}`, color: tipoCalendario(e.tipo).color,
-    texto: `${tipoCalendario(e.tipo).icono} ${quiChip(e)}${e.tipo === 'absencia' && horario(e) ? ' ' + horario(e) : ''}`,
-    titulo: `${tipoCalendario(e.tipo).etiqueta}: ${e.personas.length ? e.personas.map(p => p.nombre).join(', ') : t('intranet.comun.todoEquipoMin')}${horario(e) ? ' · 🕘 ' + horario(e) : ''}${e.nota ? ' · ' + e.nota : ''}${e.proyecto ? ' · ' + e.proyecto : ''}`
+    clave: `e${e.id}`, color: tipoCalendario(e.tipo).color, privada: !!e.privada,
+    texto: `${e.privada ? '🔒' : ''}${tipoCalendario(e.tipo).icono} ${quiChip(e)}${e.tipo === 'absencia' && horario(e) ? ' ' + horario(e) : ''}`,
+    titulo: `${e.privada ? '🔒 ' + t('intranet.calendario.privadaTitulo') + ' · ' : ''}${tipoCalendario(e.tipo).etiqueta}: ${e.personas.length ? e.personas.map(p => p.nombre).join(', ') : t('intranet.comun.todoEquipoMin')}${horario(e) ? ' · 🕘 ' + horario(e) : ''}${e.nota ? ' · ' + e.nota : ''}${e.proyecto ? ' · ' + e.proyecto : ''}`
   })),
   ...r.reservas.map(x => ({
     clave: `r${x.id}`, color: '#012169',
@@ -189,8 +200,13 @@ const guardando = ref(false)
 
 const nuevaEntrada = () => {
   errorFormulario.value = ''
-  formulario.value = { clase: 'entrada', id: null, tipo: 'teletreball', usuario_id: props.sesion.usuario_id ?? '', altres_usuarios: [], inicio: diaSeleccionado.value, fin: diaSeleccionado.value, hora_inicio: '', hora_fin: '', nota: '', proyecto_id: '' }
+  formulario.value = { clase: 'entrada', id: null, tipo: 'teletreball', usuario_id: props.sesion.usuario_id ?? '', altres_usuarios: [], inicio: diaSeleccionado.value, fin: diaSeleccionado.value, hora_inicio: '', hora_fin: '', nota: '', proyecto_id: '', privada: false }
 }
+// Una nota de disponibilitat nova surt marcada «Només jo» (es pot desmarcar)
+watch(() => formulario.value?.tipo, (tipo, abans) => {
+  const f = formulario.value
+  if (f?.clase === 'entrada' && !f.id && tipo === 'disponibilitat' && abans !== undefined && tipo !== abans) f.privada = true
+})
 const nuevaReserva = () => {
   errorFormulario.value = ''
   formulario.value = { clase: 'reserva', id: null, recurso: 'pelagia', instrumento_id: '', usuario_id: datos.value.equipo.some(u => u.plantilla && u.id === props.sesion.usuario_id) ? props.sesion.usuario_id : '', para: miNombre.value, inicio: diaSeleccionado.value, fin: diaSeleccionado.value, proposito: '' }
@@ -202,7 +218,7 @@ const diaDins = (x) => (x.inicio < x.fin && x.inicio <= diaSeleccionado.value &&
 // com estaven) i per a aquell dia es crea l'entrada nova amb el que hi ha al formulari
 const guardarNomesDia = async (f) => {
   const dia = f.dia
-  const camps = (e) => ({ tipo: e.tipo, usuario_id: e.usuario_id, hora_inicio: e.hora_inicio || '', hora_fin: e.hora_fin || '', nota: e.nota || '', proyecto_id: e.proyecto_id ?? '' })
+  const camps = (e) => ({ tipo: e.tipo, usuario_id: e.usuario_id, hora_inicio: e.hora_inicio || '', hora_fin: e.hora_fin || '', nota: e.nota || '', proyecto_id: e.proyecto_id ?? '', privada: !!e.privada })
   const peticions = []
   for (const e of f.originals) {
     if (e.inicio < dia) peticions.push(api(`/api/calendario/entradas/${e.id}`, json('PUT', { ...camps(e), inicio: e.inicio, fin: sumarDias(dia, -1) })))
@@ -211,7 +227,7 @@ const guardarNomesDia = async (f) => {
   }
   const triats = f.usuario_id === '' ? [null] : [f.usuario_id, ...(f.altres_usuarios || [])]
   peticions.push(api('/api/calendario/entradas', json('POST', { tipo: f.tipo, inicio: dia, fin: dia, hora_inicio: f.hora_inicio, hora_fin: f.hora_fin,
-    nota: f.nota, proyecto_id: f.proyecto_id, usuario_id: triats[0], altres_usuarios: triats.slice(1) })))
+    nota: f.nota, proyecto_id: f.proyecto_id, privada: f.privada, usuario_id: triats[0], altres_usuarios: f.privada ? [] : triats.slice(1) })))
   const respostes = await Promise.all(peticions)
   const dolenta = respostes.find(r => !r.ok)
   if (dolenta) {
@@ -235,7 +251,7 @@ const editar = (clase, x) => {
     return
   }
   formulario.value = clase === 'entrada'
-    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '',
+    ? { clase, id: x.id, tipo: x.tipo, usuario_id: x.usuario_id ?? '', altres_usuarios: [], inicio: x.inicio, fin: x.fin, hora_inicio: x.hora_inicio || '', hora_fin: x.hora_fin || '', nota: x.nota, proyecto_id: x.proyecto_id ?? '', privada: !!x.privada,
         originals: [x], dia: diaDins(x), nomesDia: false }
     : { clase, id: x.id, recurso: x.recurso, instrumento_id: x.instrumento_id ?? '', usuario_id: x.usuario_id ?? '', para: quienReserva(x), inicio: x.inicio, fin: x.fin, proposito: x.proposito }
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -324,6 +340,8 @@ const guardar = async () => {
   const cuerpo = { ...f, usuario_id: f.usuario_id === '' ? null : f.usuario_id }
   // «Tot l'equip» ja inclou tothom: no cal afegir ningú més
   if (f.clase === 'entrada' && f.usuario_id === '') cuerpo.altres_usuarios = []
+  // Una entrada «Només jo» és sempre de qui l'apunta i de ningú més
+  if (f.clase === 'entrada' && f.privada) Object.assign(cuerpo, { usuario_id: props.sesion.usuario_id, altres_usuarios: [] })
   try {
     const r = await api(f.id ? `${base}/${f.id}` : base, json(f.id ? 'PUT' : 'POST', cuerpo))
     if (!r.ok) {
@@ -467,7 +485,11 @@ const treureFestiu = async (f) => {
           <input v-model="formulario.para" maxlength="200" required list="cal-personas" :placeholder="$t('intranet.calendario.paraPh')">
           <datalist id="cal-personas"><option v-for="u in datos.equipo" :key="u.id" :value="u.nombre" /></datalist>
         </label>
-        <label>{{ $t(formulario.clase === 'entrada' ? 'intranet.calendario.quien' : 'intranet.calendario.responsable') }}
+        <label v-if="formulario.clase === 'entrada' && !formulario.grupo" class="nomes-jo" :title="$t('intranet.calendario.privadaAyuda')">
+          <input type="checkbox" v-model="formulario.privada">
+          🔒 {{ $t('intranet.calendario.privada') }}
+        </label>
+        <label v-if="!(formulario.clase === 'entrada' && formulario.privada)">{{ $t(formulario.clase === 'entrada' ? 'intranet.calendario.quien' : 'intranet.calendario.responsable') }}
           <select v-model="formulario.usuario_id">
             <option v-for="u in personasElegibles" :key="u.id" :value="u.id">{{ u.nombre }}</option>
             <option v-if="formulario.clase === 'entrada' && permiteEquipo" value="">{{ $t('intranet.comun.todoEquipo') }}</option>
@@ -511,6 +533,7 @@ const treureFestiu = async (f) => {
           <input v-else v-model="formulario.proposito" maxlength="500" :placeholder="$t('intranet.calendario.motivoPh')">
         </label>
       </div>
+      <p v-if="formulario.clase === 'entrada' && formulario.privada" class="ajuda-privada">🔒 {{ $t('intranet.calendario.privadaAyuda') }}</p>
       <p v-if="errorFormulario" class="error">{{ errorFormulario }}</p>
       <div class="botones">
         <button type="submit" class="btn-principal" :disabled="guardando">{{ $t('intranet.comun.guardar') }}</button>
@@ -534,6 +557,10 @@ const treureFestiu = async (f) => {
         <span class="cal-mes">{{ tituloVista }}</span>
         <button type="button" class="btn-mini" @click="moverMes(1)" :aria-label="$t('intranet.comun.mesSiguiente')">▶</button>
         <button type="button" class="btn-mini" @click="irAHoy">{{ $t('intranet.comun.hoy') }}</button>
+        <span class="vista-cal" role="group" :aria-label="$t('intranet.calendario.vista')">
+          <button type="button" :class="{ activa: !nomesMeves }" :aria-pressed="!nomesMeves" @click="nomesMeves = false">👥 {{ $t('intranet.calendario.vistaEquip') }}</button>
+          <button type="button" :class="{ activa: nomesMeves }" :aria-pressed="nomesMeves" @click="nomesMeves = true">👤 {{ $t('intranet.calendario.vistaMeves') }}</button>
+        </span>
         <span v-if="cargando" class="cargando">{{ $t('intranet.comun.cargando') }}</span>
       </div>
       <div class="cal-grid">
@@ -546,7 +573,7 @@ const treureFestiu = async (f) => {
           <span v-if="c.iso === hoy" class="cal-avui">{{ $t('intranet.comun.hoy') }}</span>
           <span class="cal-numero">{{ c.dia }}<span v-if="c.nuevoMes" class="cal-nom-mes" :class="{ primero: c.dia === 1 }">{{ c.dia === 1 ? mesLargo(c.d) : mesCorto(c.d) }}</span><span v-if="resumenes[c.iso].avisos.some(avisoVisible)" class="marca-aviso" aria-hidden="true">⚠️</span></span>
           <span v-if="resumenes[c.iso].festiu" class="cal-festiu" :title="resumenes[c.iso].festiu">{{ resumenes[c.iso].festiu }}</span>
-          <span v-for="ch in chips(resumenes[c.iso])" :key="ch.clave" class="cal-chip" :style="{ background: ch.color }" :title="ch.titulo">{{ ch.texto }}</span>
+          <span v-for="ch in chips(filtrar(resumenes[c.iso]))" :key="ch.clave" class="cal-chip" :class="{ privada: ch.privada }" :style="{ background: ch.color }" :title="ch.titulo">{{ ch.texto }}</span>
         </button>
       </div>
       <p class="leyenda">
@@ -557,7 +584,7 @@ const treureFestiu = async (f) => {
 
     <!-- Detall del dia (a sota) -->
     <section class="caja detalle" aria-live="polite">
-      <DetalleDia :detalle="detalle" :equipo="datos.equipo" @editar="editar" @borrar="borrar" />
+      <DetalleDia :detalle="detalleVisible" :equipo="datos.equipo" @editar="editar" @borrar="borrar" />
     </section>
 
     <!-- Finestra amb el detall del dia clicat -->
@@ -567,7 +594,7 @@ const treureFestiu = async (f) => {
           <h3>{{ fechaLarga(detalle.dia) }}</h3>
           <button type="button" class="cerrar" :aria-label="$t('intranet.comun.cerrar')" @click="ventanaDia = false">✕</button>
         </header>
-        <DetalleDia :detalle="detalle" :equipo="datos.equipo" :titulo="false"
+        <DetalleDia :detalle="detalleVisible" :equipo="datos.equipo" :titulo="false"
           @editar="(c, x) => desdeVentana(editar, c, x)" @borrar="(c, x) => desdeVentana(borrar, c, x)" />
         <footer>
           <button class="btn-principal" @click="desdeVentana(nuevaEntrada)">{{ $t('intranet.calendario.apuntarme') }}</button>
@@ -629,6 +656,10 @@ input.corto { width: 70px; }
 
 .calendario { border: 1px solid #e3e8ee; border-radius: 8px; padding: 12px; margin: 12px 0; }
 .cal-cabecera { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.vista-cal { display: inline-flex; border: 1px solid #012169; border-radius: 6px; overflow: hidden; margin-left: auto; }
+.vista-cal button { background: #fff; color: #012169; border: none; padding: 5px 11px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.vista-cal button + button { border-left: 1px solid #012169; }
+.vista-cal button.activa { background: #012169; color: #fff; font-weight: bold; }
 .cal-mes { font-weight: bold; color: #012169; font-size: 1.1rem; min-width: 170px; text-align: center; }
 .cargando { color: #666; font-size: 0.85rem; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -656,6 +687,10 @@ input.corto { width: 70px; }
 .marca-aviso { font-size: 0.7rem; margin-left: 3px; }
 .cal-festiu { font-size: 0.68rem; color: #b02a37; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-chip { color: white; font-size: 0.7rem; border-radius: 3px; padding: 1px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Entrades «Només jo»: ratllades i amb vora puntejada, perquè es vegi que no les veu ningú més */
+.cal-chip.privada { outline: 1px dashed #333; outline-offset: -1px; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.22) 0 4px, transparent 4px 8px); }
+.nomes-jo { flex-direction: row !important; align-items: center; align-self: flex-end; gap: 6px; background: #eef5f1; border: 1px dashed #2a7f62; border-radius: 6px; padding: 6px 10px; font-weight: bold; color: #1d5c47; }
+.ajuda-privada { font-size: 0.85rem; color: #555; margin: 4px 0 0; }
 .leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: #555; margin: 10px 0 0; }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 

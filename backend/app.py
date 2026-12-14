@@ -1314,7 +1314,10 @@ def cambiar_mi_contrasena():
 # Tipus d'entrada del calendari. FUERA_DEL_CENTRO = la persona no és al centre
 # (compta per a l'avís de falta de personal). AUSENCIAS_PATRON = el patró no pot
 # sortir amb la Pelagia (una «campanya» pot ser la mateixa sortida, no avisa).
-TIPOS_CALENDARIO = ['teletreball', 'campanya', 'servei', 'vacances', 'baixa', 'absencia', 'formacio', 'reunio', 'altres']
+TIPOS_CALENDARIO = ['teletreball', 'campanya', 'servei', 'vacances', 'baixa', 'absencia', 'formacio', 'reunio', 'altres',
+                    'disponibilitat']
+# «disponibilitat»: nota de dates d'un projecte (quan et necessiten, possibles vacances...). No treu ningú del centre.
+# Les entrades amb «privada» = 1 només les veu la persona de l'entrada (usuario_id) i no compten per als avisos.
 # «servei»: persona ocupada en un servei (Pelagia, tancs, préstec...): compta com a no disponible
 FUERA_DEL_CENTRO = {'teletreball', 'campanya', 'servei', 'vacances', 'baixa', 'formacio'}
 # Per a l'avís de falta de personal també compta l'absència d'unes hores (metge, gestions...);
@@ -1388,6 +1391,11 @@ def crear_tablas_calendario():
             conexion.execute('ALTER TABLE calendario ADD COLUMN proyecto_id INTEGER REFERENCES proyectos(id)')
         except sqlite3.OperationalError:
             pass
+    if 'privada' not in columnas_cal:
+        try:  # 1 = només la veu la persona de l'entrada
+            conexion.execute('ALTER TABLE calendario ADD COLUMN privada INTEGER NOT NULL DEFAULT 0')
+        except sqlite3.OperationalError:
+            pass  # l'altre procés de gunicorn l'ha afegit alhora
     for columna in ('hora_inicio', 'hora_fin'):
         if columna not in columnas_cal:
             try:  # hora opcional (HH:MM), p. ex. una formació de 9:00 a 14:00; '' = tot el dia
@@ -1483,7 +1491,7 @@ def calcular_avisos(conexion, desde, hasta):
         '''SELECT c.id, c.usuario_id, c.tipo, c.inicio, c.fin, c.nota, c.hora_inicio, c.hora_fin,
                   u.nombre AS persona, p.titulo AS proyecto
            FROM calendario c LEFT JOIN usuarios u ON u.id = c.usuario_id LEFT JOIN proyectos p ON p.id = c.proyecto_id
-           WHERE c.inicio <= ? AND c.fin >= ? ORDER BY c.inicio, c.id''',
+           WHERE c.inicio <= ? AND c.fin >= ? AND c.privada = 0 ORDER BY c.inicio, c.id''',
         (hasta, desde)).fetchall()
     reservas = conexion.execute(
         '''SELECT r.*, i.nombre AS instrumento, i.estado AS estado_instrumento, u.nombre AS persona FROM reservas r
@@ -1577,7 +1585,8 @@ def calcular_avisos(conexion, desde, hasta):
 
 
 ETIQUETAS_CALENDARIO = {'teletreball': 'teletreball', 'campanya': 'campanya', 'servei': 'servei', 'vacances': 'vacances',
-                        'baixa': 'baixa', 'absencia': 'absència', 'formacio': 'formació', 'reunio': 'reunió', 'altres': 'altres'}
+                        'baixa': 'baixa', 'absencia': 'absència', 'formacio': 'formació', 'reunio': 'reunió', 'altres': 'altres',
+                        'disponibilitat': 'disponibilitat'}
 NOMBRE_RECURSO = {'pelagia': 'Pelagia', 'tanc': 'Tanc de proves', 'instrument': 'Instrument'}
 
 
@@ -1593,7 +1602,8 @@ def ver_calendario():
     entradas = conexion.execute(
         '''SELECT c.*, u.nombre AS persona, p.titulo AS proyecto FROM calendario c
            LEFT JOIN usuarios u ON u.id = c.usuario_id LEFT JOIN proyectos p ON p.id = c.proyecto_id
-           WHERE c.inicio <= ? AND c.fin >= ? ORDER BY c.inicio, c.id''', (hasta, desde)).fetchall()
+           WHERE c.inicio <= ? AND c.fin >= ? AND (c.privada = 0 OR c.usuario_id = ?)
+           ORDER BY c.inicio, c.id''', (hasta, desde, session.get('usuario_id'))).fetchall()
     reservas = conexion.execute(
         '''SELECT r.*, u.nombre AS persona, i.nombre AS instrumento, uc.nombre AS creador FROM reservas r
            LEFT JOIN usuarios u ON u.id = r.usuario_id LEFT JOIN instrumentos i ON i.id = r.instrumento_id
@@ -1632,7 +1642,10 @@ def validar_entrada(conexion, datos):
         return None, "Pon también la hora de inicio"
     if hora_fin and inicio == fin and hora_fin <= hora_inicio:
         return None, "La hora final es anterior a la inicial"
+    privada = 1 if datos.get('privada') else 0
     usuario_id = datos.get('usuario_id', session.get('usuario_id'))
+    if privada:
+        usuario_id = session.get('usuario_id')  # una entrada privada sempre és teva
     if usuario_id in ('', None):
         # Entrada per a tot l'equip: només reunions i altres (no treu ningú del centre)
         if tipo not in ('reunio', 'altres'):
@@ -1655,13 +1668,15 @@ def validar_entrada(conexion, datos):
             return None, "Proyecto no válido"
         if not conexion.execute('SELECT 1 FROM proyectos WHERE id = ?', (proyecto_id,)).fetchone():
             return None, "El proyecto no existe"
-    return (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin), None
+    return (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin, privada), None
 
 
 def entradas_altres_persones(conexion, datos, ja):
     """La mateixa entrada per a les altres persones triades («altres_usuarios»): una entrada per persona,
     perquè cadascuna compti al calendari (presents, falta de personal...). Retorna (llista de valors, error)."""
     altres = datos.get('altres_usuarios') or []
+    if datos.get('privada'):
+        return [], None  # una entrada privada és només teva: no es copia a ningú
     if not isinstance(altres, list) or len(altres) > 50:
         return None, "Persona no válida"
     resultat, vistos = [], set(ja)
@@ -1685,8 +1700,8 @@ def entradas_altres_persones(conexion, datos, ja):
 
 def insertar_entrada(conexion, valores):
     return conexion.execute(
-        'INSERT INTO calendario (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin, creado_por)'
-        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO calendario (usuario_id, tipo, inicio, fin, nota, proyecto_id, hora_inicio, hora_fin, privada, creado_por)'
+        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         valores + (session.get('usuario_id'),)).lastrowid
 
 
@@ -1713,7 +1728,8 @@ def crear_entrada_calendario():
 def modificar_entrada_calendario(id):
     conexion = conectar_bd()
     fila = conexion.execute('SELECT * FROM calendario WHERE id = ?', (id,)).fetchone()
-    if not fila:
+    # Una entrada privada d'una altra persona és com si no existís
+    if not fila or (fila['privada'] and fila['usuario_id'] != session.get('usuario_id')):
         conexion.close()
         return jsonify({"error": "No existe"}), 404
     if not puede_editar_calendario(fila):
@@ -1727,6 +1743,7 @@ def modificar_entrada_calendario(id):
         datos.setdefault('proyecto_id', fila['proyecto_id'])
         datos.setdefault('hora_inicio', fila['hora_inicio'])
         datos.setdefault('hora_fin', fila['hora_fin'])
+        datos.setdefault('privada', fila['privada'])
         valores, error = validar_entrada(conexion, datos)
         altres = []
         if not error:
@@ -1736,7 +1753,7 @@ def modificar_entrada_calendario(id):
             conexion.close()
             return jsonify({"error": error}), 400
         conexion.execute('UPDATE calendario SET usuario_id = ?, tipo = ?, inicio = ?, fin = ?, nota = ?, proyecto_id = ?,'
-                         ' hora_inicio = ?, hora_fin = ? WHERE id = ?',
+                         ' hora_inicio = ?, hora_fin = ?, privada = ? WHERE id = ?',
                          valores + (id,))
         for v in altres:
             insertar_entrada(conexion, v)
@@ -2083,12 +2100,12 @@ def memoria_anual():
             dias.update(d for d in dias_entre(max(f['inicio'], desde), min(f['fin'], hasta)))
         return len(dias)
 
-    campanyas = conexion.execute("SELECT inicio, fin FROM calendario WHERE tipo = 'campanya' AND inicio <= ? AND fin >= ?",
+    campanyas = conexion.execute("SELECT inicio, fin FROM calendario WHERE tipo = 'campanya' AND privada = 0 AND inicio <= ? AND fin >= ?",
                                  (hasta, desde)).fetchall()
     reservas = {r: conexion.execute('SELECT inicio, fin FROM reservas WHERE recurso = ? AND inicio <= ? AND fin >= ?',
                                     (r, hasta, desde)).fetchall() for r in RECURSOS}
     primero = conexion.execute(
-        'SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM notas UNION SELECT MIN(inicio) FROM calendario '
+        'SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM notas UNION SELECT MIN(inicio) FROM calendario WHERE privada = 0 '
         'UNION SELECT MIN(inicio) FROM reservas)').fetchone()[0]
     conexion.close()
     return jsonify({

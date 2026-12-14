@@ -38,6 +38,7 @@ const grups = computed(() => agruparEntradas(props.detalle.entradas))
             @click="$emit('borrar', 'entrada', p.entrada)">✕</button></span>
         </span>
         <b v-else>{{ e.persona || $t('intranet.comun.todoEquipo') }}</b>
+        <span v-if="e.privada" class="privada" :title="$t('intranet.calendario.privadaTitulo')">🔒 {{ $t('intranet.calendario.privadaCurt') }}</span>
         <span class="rango">{{ rangoTexto(e.inicio, e.fin) }}</span>
         <span v-if="horario(e)" class="rango">🕘 {{ horario(e) }}</span>
         <span v-if="e.nota" class="nota">· {{ e.nota }}</span>
@@ -73,6 +74,7 @@ h3::first-letter { text-transform: uppercase; }
 .lista { list-style: none; padding: 0; margin: 8px 0 0; }
 .lista li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid #e3e8ee; font-size: 0.92rem; }
 .tag { color: white; border-radius: 10px; padding: 2px 9px; font-size: 0.78rem; }
+.privada { font-size: 0.78rem; color: #555; border: 1px dashed #888; border-radius: 10px; padding: 1px 8px; }
 .tag.reserva { background: #012169; }
 .rango { color: #555; font-size: 0.85rem; }
 .nota { color: #555; }

@@ -46,7 +46,8 @@ export default {
       absencia: { ca: 'Absència (metge, gestions...)', es: 'Ausencia (médico, gestiones...)', en: 'Absence (doctor, errands...)' },
       formacio: { ca: 'Formació / congrés', es: 'Formación / congreso', en: 'Training / conference' },
       reunio: { ca: 'Reunió', es: 'Reunión', en: 'Meeting' },
-      altres: { ca: 'Altres', es: 'Otros', en: 'Other' }
+      altres: { ca: 'Altres', es: 'Otros', en: 'Other' },
+      disponibilitat: { ca: 'Disponibilitat / nota de projecte', es: 'Disponibilidad / nota de proyecto', en: 'Availability / project note' }
     },
     recurso: {
       pelagia: { ca: 'Pelagia', es: 'Pelagia', en: 'Pelagia' },
@@ -1171,6 +1172,13 @@ export default {
     horaInicio: { ca: 'Hora inici (opcional)', es: 'Hora inicio (opcional)', en: 'Start time (optional)' },
     horaFin: { ca: 'Hora fi (opcional)', es: 'Hora fin (opcional)', en: 'End time (optional)' },
     motivo: { ca: 'Motiu (opcional)', es: 'Motivo (opcional)', en: 'Purpose (optional)' },
+    privada: { ca: 'Només jo', es: 'Solo yo', en: 'Only me' },
+    vista: { ca: 'Què es veu al calendari', es: 'Qué se ve en el calendario', en: 'What the calendar shows' },
+    vistaEquip: { ca: "Tot l'equip", es: 'Todo el equipo', en: 'Whole team' },
+    vistaMeves: { ca: 'Només les meves', es: 'Solo las mías', en: 'Only mine' },
+    privadaCurt: { ca: 'només tu', es: 'solo tú', en: 'only you' },
+    privadaTitulo: { ca: 'Privada: només la veus tu', es: 'Privada: solo la ves tú', en: 'Private: only you can see it' },
+    privadaAyuda: { ca: "Només la veus tu: no surt a ningú més de l'equip i no compta per als avisos. Quan ho tinguis clar, treu la marca i canvia el tipus (p. ex. a Vacances) perquè ho vegi tothom.", es: 'Solo la ves tú: no aparece a nadie más del equipo y no cuenta para los avisos. Cuando lo tengas claro, quita la marca y cambia el tipo (p. ej. a Vacaciones) para que lo vea todo el mundo.', en: 'Only you can see it: nobody else on the team sees it and it does not count for alerts. Once it is settled, untick it and change the type (e.g. to Holidays) so everyone can see it.' },
     notaPh: { ca: 'ex.: Campanya MOOSE, Congrés a Brest...', es: 'ej.: Campaña MOOSE, Congreso en Brest...', en: 'e.g. MOOSE campaign, conference in Brest...' },
     motivoPh: { ca: 'ex.: Proves del CTD', es: 'ej.: Pruebas del CTD', en: 'e.g. CTD tests' },
     avisosDe: { ca: 'Avisos de {mes}:', es: 'Avisos de {mes}:', en: 'Warnings for {mes}:' },

@@ -15,7 +15,9 @@ export const TIPOS_CALENDARIO = [
   { valor: 'absencia', get etiqueta() { return t('intranet.tipos.calendario.absencia') }, icono: '⏳', color: '#c2255c', fuera: true },
   { valor: 'formacio', get etiqueta() { return t('intranet.tipos.calendario.formacio') }, icono: '🎓', color: '#198754', fuera: true },
   { valor: 'reunio', get etiqueta() { return t('intranet.tipos.calendario.reunio') }, icono: '💬', color: '#fd7e14', fuera: false },
-  { valor: 'altres', get etiqueta() { return t('intranet.tipos.calendario.altres') }, icono: '📌', color: '#495057', fuera: false }
+  { valor: 'altres', get etiqueta() { return t('intranet.tipos.calendario.altres') }, icono: '📌', color: '#495057', fuera: false },
+  // Dates d'un projecte (quan et necessiten, possibles vacances...): normalment privada («Només jo»)
+  { valor: 'disponibilitat', get etiqueta() { return t('intranet.tipos.calendario.disponibilitat') }, icono: '🗓️', color: '#2a7f62', fuera: false }
 ]
 export const tipoCalendario = (valor) => TIPOS_CALENDARIO.find(t => t.valor === valor) || TIPOS_CALENDARIO[TIPOS_CALENDARIO.length - 1]
 
@@ -56,7 +58,7 @@ export const resumenDia = (datos, dia) => {
   const entradas = datos.entradas.filter(e => cubre(e, dia))
   const reservas = datos.reservas.filter(r => cubre(r, dia))
   const plantilla = datos.equipo.filter(u => u.plantilla)
-  const fuera = new Set(entradas.filter(e => e.usuario_id !== null && tipoCalendario(e.tipo).fuera).map(e => e.usuario_id))
+  const fuera = new Set(entradas.filter(e => e.usuario_id !== null && tipoCalendario(e.tipo).fuera && !e.privada).map(e => e.usuario_id))
   const presentes = plantilla.filter(u => !fuera.has(u.id))
   return {
     dia,
@@ -77,6 +79,7 @@ export const agruparEntradas = (entradas) => {
   const solas = []
   for (const e of entradas) {
     if (e.usuario_id === null || e.usuario_id === undefined) { solas.push({ ...e, personas: [] }); continue }
+    if (e.privada) { solas.push({ ...e, personas: [{ id: e.usuario_id, nombre: e.persona, entrada: e }] }); continue } // les privades, sempre soles
     const k = [e.tipo, e.inicio, e.fin, e.hora_inicio || '', e.hora_fin || '', e.nota || '', e.proyecto_id ?? ''].join('|')
     if (!grupos.has(k)) grupos.set(k, { ...e, personas: [] })
     const g = grupos.get(k)
