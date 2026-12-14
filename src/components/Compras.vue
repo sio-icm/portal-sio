@@ -150,6 +150,35 @@ const enviar = async (p, forzar = false) => {
   }
 }
 
+// Totes les comandes d'aquest compte d'una tirada: un correu per proveïdor (cadascú rep només el seu)
+const enviandoTodas = ref(false)
+const enviables = computed(() => comandas.value.filter(p => !p.email || datos.value?.correo_configurado))
+const enviarTodas = async () => {
+  const lineas = enviables.value.map(p => '• ' + t(p.email ? 'intranet.compras.lineaEnviar' : 'intranet.compras.lineaMarcar',
+    { proveedor: p.nombre, n: p.pendientes, total: euros(p.total), destino: p.email })
+    + (llega(p) ? '' : '\n   ⚠️ ' + t('intranet.compras.avisoPortes', { proveedor: p.nombre, portes: euros(p.portes) })))
+  let pregunta = t('intranet.compras.confirmarTodas', { n: enviables.value.length }) + '\n\n' + lineas.join('\n')
+  if (ctx.value.id) pregunta = t('intranet.compras.paraProyecto', { proyecto: ctx.value.titulo }) + '\n\n' + pregunta
+  if (!confirm(pregunta)) return
+  enviandoTodas.value = true
+  const fets = [], fallits = []
+  try {
+    // D'un en un: si un proveïdor falla, els altres s'envien igualment
+    for (const p of enviables.value) {
+      const r = await api(`/api/compras/enviar/${p.id}`, json('POST', { forzar: true, proyecto_id: ctx.value.id }))
+      if (r.ok) { datos.value = await r.json(); fets.push(p.nombre) }
+      else {
+        const d = await r.json().catch(() => ({}))
+        fallits.push(`${p.nombre}: ${traducirError(d.error) || t('intranet.comun.errorDesconocido')}`)
+      }
+    }
+  } finally {
+    enviandoTodas.value = false
+  }
+  mensaje.value = fets.length ? t('intranet.compras.enviadasTodas', { proveedores: fets.join(', ') }) : ''
+  error.value = fallits.length ? t('intranet.compras.fallidasTodas') + ' ' + fallits.join(' · ') : ''
+}
+
 // ---------- Proveïdors ----------
 const nuevoProveedor = () => { formProveedor.value = { nombre: '', minimo: '', portes: '', email: '' } }
 const editarProveedor = (p) => { formProveedor.value = { id: p.id, nombre: p.nombre, minimo: p.minimo, portes: p.portes, email: p.email } }
@@ -235,6 +264,12 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
           </form>
 
           <p v-if="!comandas.length" class="vacio">{{ $t('intranet.compras.ninguno') }}</p>
+          <div v-if="enviables.length > 1" class="enviar-todas">
+            <button type="button" class="btn-enviar" :disabled="enviandoTodas || !!enviando" @click="enviarTodas">
+              📨 {{ enviandoTodas ? $t('intranet.compras.enviandoTodas') : $t('intranet.compras.enviarTodas', { n: enviables.length }) }}
+            </button>
+            <span class="gris">{{ $t('intranet.compras.enviarTodasAyuda') }}</span>
+          </div>
           <div class="tarjetas">
             <article v-for="p in comandas" :key="p.id" class="tarjeta" :class="{ completo: llega(p) }">
               <header>
@@ -528,6 +563,8 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
 .btn-mini.peligro { color: #b02a37; }
 .envio { background: white; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
 .envio summary { cursor: pointer; font-weight: bold; color: #012169; }
+.enviar-todas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.enviar-todas .gris { font-size: 0.85rem; }
 .envio .reabrir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.85rem; }
 .ja-demanat { font-size: 0.78rem; color: #8a5a00; }
 .envio summary .gris { font-weight: normal; font-size: 0.83rem; margin-left: 4px; }
