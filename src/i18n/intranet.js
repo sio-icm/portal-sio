@@ -1176,6 +1176,8 @@ export default {
     vista: { ca: 'Què es veu al calendari', es: 'Qué se ve en el calendario', en: 'What the calendar shows' },
     vistaEquip: { ca: "Tot l'equip", es: 'Todo el equipo', en: 'Whole team' },
     vistaMeves: { ca: 'Només les meves', es: 'Solo las mías', en: 'Only mine' },
+    filtrarTipus: { ca: "Clica per veure només aquest tipus (i clica'n més per afegir-los)", es: 'Pulsa para ver solo este tipo (y pulsa más para añadirlos)', en: 'Click to show only this type (click more to add them)' },
+    veureTot: { ca: "Veure-ho tot", es: 'Verlo todo', en: 'Show all' },
     privadaCurt: { ca: 'només tu', es: 'solo tú', en: 'only you' },
     privadaTitulo: { ca: 'Privada: només la veus tu', es: 'Privada: solo la ves tú', en: 'Private: only you can see it' },
     privadaAyuda: { ca: "Només la veus tu: no surt a ningú més de l'equip i no compta per als avisos. Quan ho tinguis clar, treu la marca i canvia el tipus (p. ex. a Vacances) perquè ho vegi tothom.", es: 'Solo la ves tú: no aparece a nadie más del equipo y no cuenta para los avisos. Cuando lo tengas claro, quita la marca y cambia el tipo (p. ej. a Vacaciones) para que lo vea todo el mundo.', en: 'Only you can see it: nobody else on the team sees it and it does not count for alerts. Once it is settled, untick it and change the type (e.g. to Holidays) so everyone can see it.' },

@@ -83,9 +83,22 @@ const nomesMeves = ref((() => { try { return localStorage.getItem('sio_cal_vista
 watch(nomesMeves, (v) => { try { localStorage.setItem('sio_cal_vista', v ? 'meves' : 'equip') } catch { /* res */ } })
 const esMeva = (e) => e.usuario_id === props.sesion.usuario_id || e.usuario_id === null || e.usuario_id === undefined
 const esMevaReserva = (r) => r.usuario_id === props.sesion.usuario_id // les reserves de què ets responsable
-const filtrar = (res) => nomesMeves.value
-  ? { ...res, entradas: res.entradas.filter(esMeva), reservas: res.reservas.filter(esMevaReserva) }
-  : res
+// Filtre per tipus des de la llegenda: null = es veu tot (per defecte, no es recorda).
+// El primer clic deixa només aquell tipus; els següents n'afegeixen o en treuen ('reserva' = les reserves).
+const tiposVisibles = ref(null)
+const tipoVisible = (v) => !tiposVisibles.value || tiposVisibles.value.has(v)
+const triarTipo = (v) => {
+  if (!tiposVisibles.value) { tiposVisibles.value = new Set([v]); return }
+  const sel = new Set(tiposVisibles.value)
+  if (sel.has(v)) sel.delete(v)
+  else sel.add(v)
+  tiposVisibles.value = sel.size ? sel : null
+}
+const filtrar = (res) => (!nomesMeves.value && !tiposVisibles.value) ? res : {
+  ...res,
+  entradas: res.entradas.filter(e => (!nomesMeves.value || esMeva(e)) && tipoVisible(e.tipo)),
+  reservas: res.reservas.filter(r => (!nomesMeves.value || esMevaReserva(r)) && tipoVisible('reserva'))
+}
 const detalleVisible = computed(() => filtrar(detalle.value))
 // Avisos: els passats ja no surten, i cadascú pot tancar els que ja ha vist (es recorda en
 // aquest navegador). Al detall del dia sí que hi surten tots.
@@ -576,9 +589,12 @@ const treureFestiu = async (f) => {
           <span v-for="ch in chips(filtrar(resumenes[c.iso]))" :key="ch.clave" class="cal-chip" :class="{ privada: ch.privada }" :style="{ background: ch.color }" :title="ch.titulo">{{ ch.texto }}</span>
         </button>
       </div>
-      <p class="leyenda">
-        <span v-for="t in TIPOS_CALENDARIO" :key="t.valor"><i :style="{ background: t.color }"></i>{{ t.etiqueta }}</span>
-        <span><i style="background: #012169"></i>{{ $t('intranet.calendario.reserva') }}</span>
+      <!-- Llegenda clicable: filtra el calendari per tipus -->
+      <p class="leyenda" role="group" :aria-label="$t('intranet.calendario.filtrarTipus')">
+        <button v-for="t in [...TIPOS_CALENDARIO, { valor: 'reserva', etiqueta: $t('intranet.calendario.reserva'), color: '#012169' }]" :key="t.valor"
+          type="button" :class="{ apagat: !tipoVisible(t.valor) }" :aria-pressed="!!tiposVisibles && tipoVisible(t.valor)"
+          :title="$t('intranet.calendario.filtrarTipus')" @click="triarTipo(t.valor)"><i :style="{ background: t.color }"></i>{{ t.etiqueta }}</button>
+        <button v-if="tiposVisibles" type="button" class="veure-tot" @click="tiposVisibles = null">✕ {{ $t('intranet.calendario.veureTot') }}</button>
       </p>
     </div>
 
@@ -691,7 +707,12 @@ input.corto { width: 70px; }
 .cal-chip.privada { outline: 1px dashed #333; outline-offset: -1px; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.22) 0 4px, transparent 4px 8px); }
 .nomes-jo { flex-direction: row !important; align-items: center; align-self: flex-end; gap: 6px; background: #eef5f1; border: 1px dashed #2a7f62; border-radius: 6px; padding: 6px 10px; font-weight: bold; color: #1d5c47; }
 .ajuda-privada { font-size: 0.85rem; color: #555; margin: 4px 0 0; }
-.leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: #555; margin: 10px 0 0; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 0.78rem; color: #555; margin: 10px 0 0; }
+.leyenda button { background: none; border: 1px solid transparent; border-radius: 12px; padding: 2px 8px; font: inherit; color: inherit; cursor: pointer; }
+.leyenda button:hover { border-color: #bbb; background: #f4f6fa; }
+.leyenda button.apagat { opacity: 0.4; text-decoration: line-through; }
+.leyenda button[aria-pressed="true"] { border-color: #012169; background: #eef2fa; color: #012169; font-weight: bold; }
+.leyenda .veure-tot { color: #b02a37; font-weight: bold; }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
 .vacio { color: #666; font-style: italic; }
