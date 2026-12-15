@@ -1,49 +1,104 @@
 // Marcador del navegador per omplir els articles al sistema de compres de l'ICM (pàgina externa, no és nostra).
 // A la nostra web es copien les línies d'una comanda (JSON: r = referència, c = concepte, p = preu unitari sense IVA,
 // u = unitats). A la pàgina de l'ICM, el marcador demana d'enganxar-les i, per a cada article, omple la fila
-// «Referència / Concepte / Cost per unitat / Unitats» i prem «Afegir article». L'IVA i «INV» es deixen com estan:
-// els inventariables s'han de marcar a mà.
+// «Referència / Concepte / Cost per unitat / Unitats» i prem «Afegir article». L'IVA i «INV» es deixen com estan.
+// - Els articles que falten es guarden a la pestanya (sessionStorage): si la pàgina es recarrega en afegir-ne un,
+//   es torna a clicar el marcador i continua sense haver d'enganxar res.
+// - El preu es prova amb punt (12.30) i, si la pàgina no l'accepta, amb coma (12,30); se'n recorda per als següents.
+// - Si no aconsegueix afegir un article, diu per què i copia un diagnòstic (la fila del formulari) per enviar-lo al SIO.
 function omplirCompres () {
-  const text = prompt("Enganxa les línies copiades de la web del SIO (Compres → historial → «Copiar per al sistema de compres»):")
-  if (!text) return
-  let linies
-  try { linies = JSON.parse(text) } catch (e) { alert('Això no són les línies copiades de la web del SIO.'); return }
-  if (!Array.isArray(linies) || !linies.length) { alert('No hi ha cap article per afegir.'); return }
-  const camp = (inici) => document.querySelector(`input[placeholder^="${inici}"], textarea[placeholder^="${inici}"]`)
-  if (!camp('Refer')) { alert("No trobo el formulari d'articles en aquesta pàgina (camp «Referència»)."); return }
-  // Posar el valor com si s'escrivís (perquè la pàgina ho detecti, sigui quin sigui el programa que fa servir)
+  const CLAU = 'sio_omplir_compres'
+  const CLAU_COMA = 'sio_omplir_compres_coma'
+  const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const visible = (el) => !!el && el.offsetParent !== null
+  const camp = (inici) => [...document.querySelectorAll(`input[placeholder^="${inici}"], textarea[placeholder^="${inici}"]`)].find(visible)
+  const errors = () => [...document.querySelectorAll('.invalid-feedback, .text-danger, .alert-danger, .alert-warning, .error, .is-invalid ~ *, [role=alert]')]
+    .filter(visible).map((e) => (e.innerText || '').trim()).filter(Boolean).join(' | ').slice(0, 300)
+  const files = () => document.querySelectorAll('tr').length
   const posar = (el, valor) => {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    el.focus()
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, valor)
     el.dispatchEvent(new Event('input', { bubbles: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
     el.dispatchEvent(new Event('blur', { bubbles: true }))
   }
-  const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const diagnostic = (motiu) => {
+    const ref = camp('Refer')
+    const fila = ref ? (ref.closest('tr') || ref.parentElement?.parentElement) : null
+    const boto = fila ? [...fila.querySelectorAll('button, input[type=submit], a')].map((b) => b.outerHTML.slice(0, 400)) : []
+    const info = { motiu, url: location.pathname, errors: errors(), fila: fila ? fila.outerHTML.replace(/\s+/g, ' ').slice(0, 4000) : null, botons: boto }
+    try { navigator.clipboard.writeText('DIAGNOSTIC-MARCADOR ' + JSON.stringify(info)) } catch (e) { /* res */ }
+  }
+
+  let linies = null
+  try { linies = JSON.parse(sessionStorage.getItem(CLAU) || 'null') } catch (e) { linies = null }
+  // La pàgina s'ha recarregat després de l'últim article: ja estan tots
+  if (Array.isArray(linies) && !linies.length) {
+    sessionStorage.removeItem(CLAU)
+    alert("Ja s'han afegit tots els articles.\n\nRevisa que els preus coincideixin amb l'oferta, l'IVA, i marca a mà els inventariables (INV). Després, «Guardar».")
+    return
+  }
+  if (linies && linies.length && !confirm(`Queden ${linies.length} articles per afegir d'abans. Vols continuar?\n\n(Cancel·la per enganxar una llista nova.)`)) linies = null
+  if (!linies || !linies.length) {
+    sessionStorage.removeItem(CLAU)
+    const text = prompt("Enganxa les línies copiades de la web del SIO (Compres → historial → «Copiar per al sistema de compres»):")
+    if (!text) return
+    try { linies = JSON.parse(text) } catch (e) { alert("Això no són les línies copiades de la web del SIO.\n\nTorna a prémer «Copiar per al sistema de compres» a la web del SIO i enganxa-ho aquí amb Ctrl+V."); return }
+  }
+  if (!Array.isArray(linies) || !linies.length) { alert('No hi ha cap article per afegir.'); return }
+  if (!camp('Refer')) { diagnostic('sense camp Referència'); alert("No trobo el formulari d'articles en aquesta pàgina (el camp «Referència»).\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO."); return }
+
   ;(async () => {
     let fets = 0
-    for (const a of linies) {
-      const ref = camp('Refer')
-      const concepte = camp('Concep')
-      const cost = camp('Cost')
-      if (!ref || !concepte || !cost) break
-      const fila = ref.closest('tr') || ref.closest('form') || document
-      const camps = [...fila.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=file])')]
-      const unitats = camps[camps.indexOf(cost) + 1]
-      posar(ref, String(a.r || ''))
-      posar(concepte, String(a.c || '').slice(0, 250))
-      posar(cost, cost.type === 'number' ? String(a.p) : String(a.p).replace('.', ','))
-      if (unitats) posar(unitats, String(a.u || 1))
-      const boto = [...fila.querySelectorAll('button, input[type=submit], a')].find((x) => /afegir\s*article/i.test(x.innerText || x.textContent || x.value || ''))
-      if (!boto) { alert('No trobo el botó «Afegir article».'); break }
-      await esperar(150)
-      boto.click()
+    const total = linies.length
+    while (linies.length) {
+      const a = linies[0]
+      let afegit = false
+      // Primer amb el format que va funcionar l'última vegada (punt per defecte); si no l'accepta, amb l'altre
+      const formats = sessionStorage.getItem(CLAU_COMA) === '1' ? [true, false] : [false, true]
+      for (const coma of formats) {
+        const ref = camp('Refer'); const concepte = camp('Concep'); const cost = camp('Cost')
+        if (!ref || !concepte || !cost) break
+        const fila = ref.closest('tr') || ref.closest('form') || document
+        const camps = [...fila.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=file])')].filter(visible)
+        const unitats = camps[camps.indexOf(cost) + 1]
+        const boto = [...fila.querySelectorAll('button, input[type=submit], a')].find((x) => /afegir\s*article/i.test(x.innerText || x.textContent || x.value || ''))
+        if (!boto) { diagnostic('sense botó Afegir article'); alert("No trobo el botó «Afegir article».\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO."); return }
+        posar(ref, String(a.r || ''))
+        posar(concepte, String(a.c || '').slice(0, 250))
+        const preu = String(Math.round(Number(a.p) * 10000) / 10000)
+        posar(cost, coma && cost.type !== 'number' ? preu.replace('.', ',') : preu)
+        if (unitats) posar(unitats, String(a.u || 1))
+        // Abans de prémer: es guarda el que queda (si la pàgina es recarrega, es continua amb el següent)
+        sessionStorage.setItem(CLAU, JSON.stringify(linies.slice(1)))
+        const filesAbans = files()
+        await esperar(200)
+        boto.click()
+        for (let i = 0; i < 60; i++) {
+          await esperar(100)
+          const r = camp('Refer')
+          if (files() > filesAbans || (r && !r.value)) { afegit = true; break }
+          if (i >= 8 && errors()) break // la pàgina ja diu que no ho accepta
+        }
+        if (afegit) { sessionStorage.setItem(CLAU_COMA, coma ? '1' : '0'); break }
+        if (cost.type === 'number') break // amb un camp numèric no cal provar la coma
+      }
+      if (!afegit) {
+        sessionStorage.setItem(CLAU, JSON.stringify(linies)) // l'article que ha fallat i els següents
+        diagnostic(`no s'ha afegit: ${a.r}`)
+        const e = errors()
+        alert(`${fets} de ${total} articles afegits. No he pogut afegir «${a.c}» (${a.r}).` +
+          (e ? `\n\nLa pàgina diu: ${e}` : '') +
+          "\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO. Si tornes a clicar el marcador, continuarà des d'aquest article.")
+        return
+      }
+      linies = linies.slice(1)
       fets++
-      // Esperar que la pàgina desi l'article (el camp de referència torna a quedar buit)
-      for (let i = 0; i < 60 && camp('Refer') && camp('Refer').value; i++) await esperar(100)
-      await esperar(500)
+      await esperar(400)
     }
-    alert(`${fets} de ${linies.length} articles afegits.\n\nRevisa que els preus coincideixin amb l'oferta, l'IVA, i marca a mà els inventariables (INV).`)
+    sessionStorage.removeItem(CLAU)
+    alert(`${fets} de ${total} articles afegits.\n\nRevisa que els preus coincideixin amb l'oferta, l'IVA, i marca a mà els inventariables (INV). Després, «Guardar».`)
   })()
 }
 
