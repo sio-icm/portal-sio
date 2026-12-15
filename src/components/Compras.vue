@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { MARCADOR_COMPRES } from '../utils/marcadorCompres'
 import { useI18n } from 'vue-i18n'
 import { traducirError } from '../i18n'
 import { peticionIntranet } from '../utils/diario'
@@ -123,6 +124,19 @@ const borrar = async (f) => {
   if (!confirm(t('intranet.compras.confirmarBorrar', { descripcion: f.descripcion }))) return
   await respuesta(await api(`/api/compras/${f.id}`, { method: 'DELETE' }), t('intranet.comun.borrado'))
 }
+// Copiar les línies d'una comanda per enganxar-les al sistema de compres de l'ICM amb el marcador
+const copiadaPerIcm = ref(null)
+const copiarPerIcm = async (e) => {
+  const linies = e.items.map(a => ({ r: a.referencia || '', c: a.descripcion, p: a.precio, u: a.cantidad }))
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(linies))
+    copiadaPerIcm.value = e.id
+    setTimeout(() => { if (copiadaPerIcm.value === e.id) copiadaPerIcm.value = null }, 2500)
+  } catch {
+    prompt(t('intranet.compras.copiaManual'), JSON.stringify(linies))
+  }
+}
+
 // Tornar a pendents una comanda ja enviada (per afegir-hi coses i tornar-la a enviar sencera)
 const reabrir = async (e) => {
   const pregunta = t('intranet.compras.confirmarReabrir', { fecha: fecha(e.fecha), proveedor: e.proveedor, n: e.items.length })
@@ -422,12 +436,22 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
           <p v-if="!enviosCtx.length" class="vacio">{{ $t('intranet.compras.sinHistorial') }}</p>
           <template v-else>
             <p class="nota">{{ $t('intranet.compras.ayudaHistorial') }}</p>
+            <details class="marcador-icm">
+              <summary>⚡ {{ $t('intranet.compras.marcadorTitol') }}</summary>
+              <ol>
+                <li>{{ $t('intranet.compras.marcadorPas1') }} <a :href="MARCADOR_COMPRES" class="marcador" @click.prevent>⭐ {{ $t('intranet.compras.marcadorNom') }}</a></li>
+                <li>{{ $t('intranet.compras.marcadorPas2') }}</li>
+                <li>{{ $t('intranet.compras.marcadorPas3') }}</li>
+                <li>{{ $t('intranet.compras.marcadorPas4') }}</li>
+              </ol>
+            </details>
             <details v-for="e in enviosCtx" :key="e.id" class="envio">
               <summary>
                 {{ fecha(e.fecha) }} · {{ e.proveedor }} · {{ e.enviado_por }} · {{ $t('intranet.compras.articulos', { n: e.items.length }) }} · {{ euros(e.totalCtx) }}
                 <span class="gris">{{ e.destinatario ? '📧 ' + e.destinatario : $t('intranet.compras.sinCorreoEnviado') }}</span>
               </summary>
               <p class="reabrir">
+                <button type="button" class="btn-secundario" @click="copiarPerIcm(e)">{{ copiadaPerIcm === e.id ? '✔ ' + $t('intranet.compras.copiadaIcm') : '📋 ' + $t('intranet.compras.copiarIcm') }}</button>
                 <button type="button" class="btn-secundario" @click="reabrir(e)">↩️ {{ $t('intranet.compras.reabrir') }}</button>
                 <span class="gris">{{ $t('intranet.compras.reabrirAyuda') }}</span>
               </p>
@@ -563,6 +587,11 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
 .btn-mini.peligro { color: #b02a37; }
 .envio { background: white; border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
 .envio summary { cursor: pointer; font-weight: bold; color: #012169; }
+.marcador-icm { background: #fff; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; font-size: 0.88rem; }
+.marcador-icm summary { cursor: pointer; font-weight: bold; color: #012169; }
+.marcador-icm ol { margin: 8px 0 0; padding-left: 22px; }
+.marcador-icm li { margin: 4px 0; }
+.marcador { display: inline-block; background: #012169; color: #fff !important; text-decoration: none; padding: 3px 10px; border-radius: 4px; cursor: grab; font-weight: bold; }
 .enviar-todas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
 .enviar-todas .gris { font-size: 0.85rem; }
 .envio .reabrir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.85rem; }
