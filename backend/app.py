@@ -2512,7 +2512,8 @@ def crear_tablas_compras():
               ('compras_envios', 'proyecto_id', 'INTEGER REFERENCES proyectos(id)'),  # NULL = departament
               # Data d'una petició ja enviada que s'ha tornat a pendents per afegir-hi coses: la petició nova
               # al proveïdor diu que substitueix aquella ('' = res)
-              ('compras', 'substitueix', "TEXT NOT NULL DEFAULT ''"))
+              ('compras', 'substitueix', "TEXT NOT NULL DEFAULT ''"),
+              ('compras_envios', 'oferta', "TEXT NOT NULL DEFAULT ''"))  # nº de l'oferta del proveïdor aplicada
     for tabla, columna, definicion in nuevas:
         if columna not in [f['name'] for f in conexion.execute(f'PRAGMA table_info({tabla})')]:
             try:
@@ -2701,6 +2702,34 @@ def cambiar_cantidad_compra(id):
     return jsonify(respuesta)
 
 
+@app.route('/api/compras/<int:id>/real', methods=['PUT'])
+@requiere_login
+def corregir_compra_enviada(id):
+    """Preu unitari (sense IVA) i unitats que s'han pagat de veritat d'un article ja demanat: perquè l'historial
+    i les despeses siguin el que s'ha gastat. Qualsevol del personal ho pot corregir (és un fet, no una petició)."""
+    datos = request.get_json(silent=True) or {}
+    try:
+        cantidad = int(datos.get('cantidad'))
+        precio = round(float(str(datos.get('precio')).replace(',', '.')), 4)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Precio no válido"}), 400
+    if not 1 <= cantidad <= 9999:
+        return jsonify({"error": "Cantidad no válida"}), 400
+    if not 0 < precio <= 100000:
+        return jsonify({"error": "Precio no válido"}), 400
+    conexion = conectar_bd()
+    fila = conexion.execute('SELECT * FROM compras WHERE id = ?', (id,)).fetchone()
+    if not fila or fila['envio_id'] is None:
+        conexion.close()
+        return jsonify({"error": "No existe"}), 404
+    conexion.execute('UPDATE compras SET cantidad = ?, precio = ? WHERE id = ?', (cantidad, precio, id))
+    recalcular_envio(conexion, fila['envio_id'])
+    conexion.commit()
+    respuesta = resumen_compras(conexion)
+    conexion.close()
+    return jsonify(respuesta)
+
+
 def recalcular_envio(conexion, envio_id):
     """Després de treure un article de l'historial: actualitza el total o esborra l'enviament buit."""
     items = conexion.execute('SELECT precio, cantidad FROM compras WHERE envio_id = ?', (envio_id,)).fetchall()
@@ -2709,6 +2738,118 @@ def recalcular_envio(conexion, envio_id):
     else:
         conexion.execute('UPDATE compras_envios SET total = ?, articulos = ? WHERE id = ?',
                          (round(sum(importe(f) for f in items), 2), len(items), envio_id))
+
+
+# ---------- Oferta del proveïdor (PDF de RS): preus i quantitats reals de la comanda ----------
+PATRON_CODIGO_RS = re.compile(r'(?<![\d-])(\d{3}-\d{3,4})(?![\d-])')
+# Quantitat demanada, preu unitari i valor total de la línia: «6 6,15 36,90», «1 0,667 8,00», «2 1.234,50 2.469,00»
+PATRON_LINEA_OFERTA = re.compile(r'(?<![\d,.])(\d{1,5})\s+(\d{1,3}(?:\.\d{3})*,\d+)\s+(\d{1,3}(?:\.\d{3})*,\d{2})(?![\d,])')
+
+
+def numero_es(texto):
+    return float(texto.replace('.', '').replace(',', '.'))
+
+
+def normalizar_ref(ref):
+    return re.sub(r'[^0-9a-z]', '', str(ref or '').lower())
+
+
+def leer_oferta_pdf(datos_pdf):
+    """Llegeix una oferta en PDF de RS: nº d'oferta, total net i, per a cada codi RS, la quantitat que
+    serviran, el preu unitari i el total de la línia. El preu que es desa és total / quantitat, perquè
+    quadri amb el que es paga (p. ex. una bossa de 12 piles: 1 × 8,00 i no 1 × 0,667)."""
+    from pypdf import PdfReader
+    import io
+    texto = '\n'.join((p.extract_text() or '') for p in PdfReader(io.BytesIO(datos_pdf)).pages)
+    inicio = texto.find('Líneas de la oferta')
+    cuerpo = texto[inicio:] if inicio >= 0 else texto
+    codigos = list(PATRON_CODIGO_RS.finditer(cuerpo))
+    lineas = []
+    for i, m in enumerate(codigos):
+        tramo = cuerpo[m.end():codigos[i + 1].start() if i + 1 < len(codigos) else len(cuerpo)]
+        n = PATRON_LINEA_OFERTA.search(tramo)
+        if not n:
+            continue
+        cantidad, unitario, total = int(n.group(1)), numero_es(n.group(2)), numero_es(n.group(3))
+        if cantidad < 1:
+            continue
+        precio = unitario if abs(unitario * cantidad - total) < 0.015 else round(total / cantidad, 4)
+        lineas.append({'codigo': m.group(1), 'cantidad': cantidad, 'precio': precio, 'total': total})
+    numero = re.search(r'N[ºo°]\s*Oferta:\s*(\S+)', texto)
+    neto = re.search(r'Valor Neto Total[^\n]*\n\s*([\d.]+,\d{2})', texto)
+    return {'oferta': numero.group(1) if numero else '', 'neto': numero_es(neto.group(1)) if neto else None,
+            'lineas': lineas}
+
+
+@app.route('/api/compras/envios/<int:id>/oferta', methods=['POST'])
+@requiere_login
+def leer_oferta_envio(id):
+    """Compara una comanda enviada amb el PDF de l'oferta del proveïdor. No canvia res: retorna què canviaria."""
+    conexion = conectar_bd()
+    envio = conexion.execute('SELECT * FROM compras_envios WHERE id = ?', (id,)).fetchone()
+    items = [dict(f) for f in conexion.execute('SELECT * FROM compras WHERE envio_id = ? ORDER BY id', (id,))]
+    conexion.close()
+    if not envio:
+        return jsonify({"error": "No existe"}), 404
+    archivo = request.files.get('archivo')
+    datos_pdf = archivo.read(15 * 1024 * 1024 + 1) if archivo else b''
+    if not datos_pdf.startswith(b'%PDF') or len(datos_pdf) > 15 * 1024 * 1024:
+        return jsonify({"error": "Sube el PDF de la oferta"}), 400
+    try:
+        oferta = leer_oferta_pdf(datos_pdf)
+    except Exception as e:
+        print(f"Error leyendo la oferta: {e}", flush=True)
+        return jsonify({"error": "No se ha podido leer el PDF"}), 400
+    if not oferta['lineas']:
+        return jsonify({"error": "No se han encontrado líneas de oferta en el PDF"}), 400
+    por_ref = {}
+    for l in oferta['lineas']:
+        por_ref.setdefault(normalizar_ref(l['codigo']), l)
+    usados, cambios, sin_oferta = set(), [], []
+    for a in items:
+        l = por_ref.get(normalizar_ref(a['referencia'])) if a['referencia'] else None
+        if not l:
+            sin_oferta.append({'id': a['id'], 'descripcion': a['descripcion'], 'referencia': a['referencia']})
+            continue
+        usados.add(normalizar_ref(l['codigo']))
+        cambios.append({'id': a['id'], 'descripcion': a['descripcion'], 'referencia': a['referencia'],
+                        'cantidad': a['cantidad'], 'precio': a['precio'], 'importe': importe(a),
+                        'nueva_cantidad': l['cantidad'], 'nuevo_precio': l['precio'], 'nuevo_importe': l['total'],
+                        'cambia': a['cantidad'] != l['cantidad'] or abs((a['precio'] or 0) - l['precio']) > 0.004})
+    solo_oferta = [l for l in oferta['lineas'] if normalizar_ref(l['codigo']) not in usados]
+    return jsonify({'oferta': oferta['oferta'], 'neto': oferta['neto'], 'cambios': cambios,
+                    'sin_oferta': sin_oferta, 'solo_oferta': solo_oferta})
+
+
+@app.route('/api/compras/envios/<int:id>/oferta/aplicar', methods=['POST'])
+@requiere_login
+def aplicar_oferta_envio(id):
+    """Desa a la comanda les quantitats i els preus de l'oferta (els que ha retornat la lectura del PDF)."""
+    datos = request.get_json(silent=True) or {}
+    conexion = conectar_bd()
+    envio = conexion.execute('SELECT * FROM compras_envios WHERE id = ?', (id,)).fetchone()
+    if not envio:
+        conexion.close()
+        return jsonify({"error": "No existe"}), 404
+    ids = {f['id'] for f in conexion.execute('SELECT id FROM compras WHERE envio_id = ?', (id,))}
+    valores = []
+    for c in datos.get('cambios') or []:
+        try:
+            cid, cantidad, precio = int(c['id']), int(c['cantidad']), round(float(c['precio']), 4)
+        except (KeyError, TypeError, ValueError):
+            conexion.close()
+            return jsonify({"error": "Datos no válidos"}), 400
+        if cid not in ids or not 1 <= cantidad <= 9999 or not 0 < precio <= 100000:
+            conexion.close()
+            return jsonify({"error": "Datos no válidos"}), 400
+        valores.append((cantidad, precio, cid))
+    conexion.executemany('UPDATE compras SET cantidad = ?, precio = ? WHERE id = ?', valores)
+    conexion.execute('UPDATE compras_envios SET oferta = ? WHERE id = ?', (str(datos.get('oferta') or '')[:40], id))
+    recalcular_envio(conexion, id)
+    conexion.commit()
+    respuesta = resumen_compras(conexion)
+    conexion.close()
+    return jsonify(respuesta)
 
 
 @app.route('/api/compras/envios/<int:id>/reabrir', methods=['POST'])

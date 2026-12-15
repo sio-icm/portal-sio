@@ -137,6 +137,49 @@ const copiarPerIcm = async (e) => {
   }
 }
 
+// Corregir el preu i les unitats reals d'un article ja demanat (el que s'ha pagat)
+const corrigint = ref(null) // { id, cantidad, precio }
+const corregir = (a) => { corrigint.value = { id: a.id, cantidad: a.cantidad, precio: a.precio } }
+const desarCorreccio = async () => {
+  const c = corrigint.value
+  if (await respuesta(await api(`/api/compras/${c.id}/real`, json('PUT', { cantidad: c.cantidad, precio: c.precio })), t('intranet.compras.preuCorregit'))) corrigint.value = null
+}
+
+// Oferta del proveïdor (PDF): es llegeix, es mostra què canvia i, si es confirma, es desa a la comanda
+const lecturaOferta = ref(null) // { envio_id, oferta, neto, cambios, sin_oferta, solo_oferta }
+const llegintOferta = ref(null)
+const triarOferta = (e) => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'application/pdf,.pdf'
+  input.onchange = async () => {
+    const fitxer = input.files?.[0]
+    if (!fitxer) return
+    llegintOferta.value = e.id
+    lecturaOferta.value = null
+    try {
+      const form = new FormData()
+      form.append('archivo', fitxer)
+      const r = await api(`/api/compras/envios/${e.id}/oferta`, { method: 'POST', body: form })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { error.value = traducirError(d.error) || t('intranet.comun.errorDesconocido'); return }
+      error.value = ''
+      lecturaOferta.value = { envio_id: e.id, ...d }
+    } finally {
+      llegintOferta.value = null
+    }
+  }
+  input.click()
+}
+const totalOferta = computed(() => (lecturaOferta.value?.cambios || []).reduce((s, c) => s + c.nuevo_importe, 0))
+const aplicarOferta = async () => {
+  const l = lecturaOferta.value
+  const cambios = l.cambios.map(c => ({ id: c.id, cantidad: c.nueva_cantidad, precio: c.nuevo_precio }))
+  if (await respuesta(await api(`/api/compras/envios/${l.envio_id}/oferta/aplicar`, json('POST', { oferta: l.oferta, cambios })), t('intranet.compras.ofertaAplicada', { oferta: l.oferta }))) {
+    lecturaOferta.value = null
+  }
+}
+
 // Tornar a pendents una comanda ja enviada (per afegir-hi coses i tornar-la a enviar sencera)
 const reabrir = async (e) => {
   const pregunta = t('intranet.compras.confirmarReabrir', { fecha: fecha(e.fecha), proveedor: e.proveedor, n: e.items.length })
@@ -449,8 +492,31 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
               <summary>
                 {{ fecha(e.fecha) }} · {{ e.proveedor }} · {{ e.enviado_por }} · {{ $t('intranet.compras.articulos', { n: e.items.length }) }} · {{ euros(e.totalCtx) }}
                 <span class="gris">{{ e.destinatario ? '📧 ' + e.destinatario : $t('intranet.compras.sinCorreoEnviado') }}</span>
+                <span v-if="e.oferta" class="oferta-ok">📄 {{ $t('intranet.compras.ambOferta', { oferta: e.oferta }) }}</span>
               </summary>
+              <!-- Què canvia amb l'oferta del proveïdor (abans de desar-ho) -->
+              <div v-if="lecturaOferta?.envio_id === e.id" class="lectura-oferta">
+                <strong>📄 {{ $t('intranet.compras.ofertaLlegida', { oferta: lecturaOferta.oferta || '?' }) }}</strong>
+                <table>
+                  <thead><tr><th>{{ $t('intranet.compras.articulo') }}</th><th>{{ $t('intranet.compras.ara') }}</th><th>{{ $t('intranet.compras.segonsOferta') }}</th></tr></thead>
+                  <tbody>
+                    <tr v-for="c in lecturaOferta.cambios" :key="c.id" :class="{ canvia: c.cambia }">
+                      <td>{{ c.descripcion }} <span class="gris">({{ c.referencia }})</span></td>
+                      <td>{{ c.cantidad }} × {{ euros(c.precio) }} = {{ euros(c.importe) }}</td>
+                      <td><b>{{ c.nueva_cantidad }} × {{ euros(c.nuevo_precio) }} = {{ euros(c.nuevo_importe) }}</b></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-if="lecturaOferta.sin_oferta.length" class="aviso">⚠️ {{ $t('intranet.compras.noEsOferta') }} {{ lecturaOferta.sin_oferta.map(a => a.descripcion + (a.referencia ? ' (' + a.referencia + ')' : '')).join(' · ') }}</p>
+                <p v-if="lecturaOferta.solo_oferta.length" class="aviso">⚠️ {{ $t('intranet.compras.nomesOferta') }} {{ lecturaOferta.solo_oferta.map(l => l.codigo + ' (' + l.cantidad + ' × ' + euros(l.precio) + ')').join(' · ') }}</p>
+                <p>{{ $t('intranet.compras.totalOferta', { total: euros(totalOferta) }) }}<template v-if="lecturaOferta.neto != null"> · {{ $t('intranet.compras.netoPdf', { total: euros(lecturaOferta.neto) }) }}<span v-if="Math.abs(lecturaOferta.neto - totalOferta) < 0.02"> ✅</span><span v-else> ⚠️</span></template></p>
+                <div class="botones">
+                  <button type="button" class="btn-enviar" @click="aplicarOferta">✔ {{ $t('intranet.compras.aplicarOferta') }}</button>
+                  <button type="button" class="btn-secundario" @click="lecturaOferta = null">{{ $t('intranet.comun.cancelar') }}</button>
+                </div>
+              </div>
               <p class="reabrir">
+                <button type="button" class="btn-secundario" :disabled="llegintOferta === e.id" @click="triarOferta(e)">📄 {{ llegintOferta === e.id ? $t('intranet.compras.llegintOferta') : $t('intranet.compras.carregarOferta') }}</button>
                 <button type="button" class="btn-secundario" @click="copiarPerIcm(e)">{{ copiadaPerIcm === e.id ? '✔ ' + $t('intranet.compras.copiadaIcm') : '📋 ' + $t('intranet.compras.copiarIcm') }}</button>
                 <button type="button" class="btn-secundario" @click="reabrir(e)">↩️ {{ $t('intranet.compras.reabrir') }}</button>
                 <span class="gris">{{ $t('intranet.compras.reabrirAyuda') }}</span>
@@ -459,6 +525,13 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
                 <li v-for="a in e.items" :key="a.id">
                   <span>{{ a.cantidad }} × {{ a.descripcion }}<span v-if="a.referencia" class="gris"> ({{ a.referencia }})</span>
                     · {{ euros(a.importe) }}<span class="gris"> · {{ a.pedido_por }}</span></span>
+                  <span v-if="corrigint?.id === a.id" class="corregir" @keydown.enter.prevent="desarCorreccio" @keydown.esc="corrigint = null">
+                    <input v-model.number="corrigint.cantidad" type="number" min="1" max="9999" :aria-label="$t('intranet.compras.unitats')"> ×
+                    <input v-model="corrigint.precio" inputmode="decimal" :aria-label="$t('intranet.compras.preuReal')"> €
+                    <button type="button" class="btn-icono" :title="$t('intranet.comun.guardar')" :aria-label="$t('intranet.comun.guardar')" @click="desarCorreccio">✔</button>
+                    <button type="button" class="btn-icono" :title="$t('intranet.comun.cancelar')" :aria-label="$t('intranet.comun.cancelar')" @click="corrigint = null">✕</button>
+                  </span>
+                  <button v-else type="button" class="btn-icono" :title="$t('intranet.compras.corregirPreu')" :aria-label="$t('intranet.compras.corregirPreu')" @click="corregir(a)">✏️</button>
                   <button v-if="a.editable" type="button" class="btn-icono" :title="$t('intranet.compras.noComprado')" :aria-label="$t('intranet.compras.noComprado')" @click="borrarDelHistorial(a)">🗑️</button>
                 </li>
               </ul>
@@ -592,6 +665,14 @@ const verProyecto = (id) => { contexto.value = id == null ? '' : id; window.scro
 .marcador-icm ol { margin: 8px 0 0; padding-left: 22px; }
 .marcador-icm li { margin: 4px 0; }
 .marcador { display: inline-block; background: #012169; color: #fff !important; text-decoration: none; padding: 3px 10px; border-radius: 4px; cursor: grab; font-weight: bold; }
+.corregir { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.corregir input { width: 70px; padding: 3px 5px; font: inherit; font-size: 0.85rem; border: 1px solid #bbb; border-radius: 4px; }
+.oferta-ok { font-weight: normal; font-size: 0.83rem; color: #1e7e34; margin-left: 6px; }
+.lectura-oferta { background: #f6fbf7; border: 1px solid #b7dfc2; border-radius: 6px; padding: 10px 12px; margin: 10px 0; font-size: 0.88rem; }
+.lectura-oferta table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.lectura-oferta th, .lectura-oferta td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+.lectura-oferta tr.canvia td { background: #fff8e6; }
+.lectura-oferta p { margin: 6px 0; }
 .enviar-todas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
 .enviar-todas .gris { font-size: 0.85rem; }
 .envio .reabrir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.85rem; }
