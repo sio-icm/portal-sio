@@ -28,7 +28,8 @@ function omplirCompres () {
     const fila = ref ? (ref.closest('tr') || ref.parentElement?.parentElement) : null
     const boto = fila ? [...fila.querySelectorAll('button, input[type=submit], a')].map((b) => b.outerHTML.slice(0, 400)) : []
     const info = { motiu, url: location.pathname, errors: errors(), fila: fila ? fila.outerHTML.replace(/\s+/g, ' ').slice(0, 4000) : null, botons: boto }
-    try { navigator.clipboard.writeText('DIAGNOSTIC-MARCADOR ' + JSON.stringify(info)) } catch (e) { /* res */ }
+    // Es mostra en una finestra amb el text seleccionat: Ctrl+C i enganxar-lo al xat amb el SIO
+    prompt('Diagnòstic per al SIO: prem Ctrl+C (ja està seleccionat) i enganxa-ho al xat:', 'DIAGNOSTIC-MARCADOR ' + JSON.stringify(info))
   }
 
   let linies = null
@@ -47,7 +48,7 @@ function omplirCompres () {
     try { linies = JSON.parse(text) } catch (e) { alert("Això no són les línies copiades de la web del SIO.\n\nTorna a prémer «Copiar per al sistema de compres» a la web del SIO i enganxa-ho aquí amb Ctrl+V."); return }
   }
   if (!Array.isArray(linies) || !linies.length) { alert('No hi ha cap article per afegir.'); return }
-  if (!camp('Refer')) { diagnostic('sense camp Referència'); alert("No trobo el formulari d'articles en aquesta pàgina (el camp «Referència»).\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO."); return }
+  if (!camp('Refer')) { alert("No trobo el formulari d'articles en aquesta pàgina (el camp «Referència»).\n\nAra et mostraré un diagnòstic per enviar al SIO."); diagnostic('sense camp Referència'); return }
 
   ;(async () => {
     let fets = 0
@@ -64,7 +65,7 @@ function omplirCompres () {
         const camps = [...fila.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=file])')].filter(visible)
         const unitats = camps[camps.indexOf(cost) + 1]
         const boto = [...fila.querySelectorAll('button, input[type=submit], a')].find((x) => /afegir\s*article/i.test(x.innerText || x.textContent || x.value || ''))
-        if (!boto) { diagnostic('sense botó Afegir article'); alert("No trobo el botó «Afegir article».\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO."); return }
+        if (!boto) { alert("No trobo el botó «Afegir article».\n\nAra et mostraré un diagnòstic per enviar al SIO."); diagnostic('sense botó Afegir article'); return }
         posar(ref, String(a.r || ''))
         posar(concepte, String(a.c || '').slice(0, 250))
         const preu = String(Math.round(Number(a.p) * 10000) / 10000)
@@ -86,11 +87,11 @@ function omplirCompres () {
       }
       if (!afegit) {
         sessionStorage.setItem(CLAU, JSON.stringify(linies)) // l'article que ha fallat i els següents
-        diagnostic(`no s'ha afegit: ${a.r}`)
         const e = errors()
         alert(`${fets} de ${total} articles afegits. No he pogut afegir «${a.c}» (${a.r}).` +
           (e ? `\n\nLa pàgina diu: ${e}` : '') +
-          "\n\nHe copiat un diagnòstic: enganxa'l al xat amb el SIO. Si tornes a clicar el marcador, continuarà des d'aquest article.")
+          "\n\nAra et mostraré un diagnòstic per enviar al SIO. Si tornes a clicar el marcador, continuarà des d'aquest article.")
+        diagnostic(`no s'ha afegit: ${a.r}`)
         return
       }
       linies = linies.slice(1)
