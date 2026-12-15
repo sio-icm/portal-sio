@@ -15,6 +15,8 @@ function omplirCompres () {
   const errors = () => [...document.querySelectorAll('.invalid-feedback, .text-danger, .alert-danger, .alert-warning, .error, .is-invalid ~ *, [role=alert]')]
     .filter(visible).map((e) => (e.innerText || '').trim()).filter(Boolean).join(' | ').slice(0, 300)
   const files = () => document.querySelectorAll('tr').length
+  // Quantes cel·les de la taula d'articles (no els camps del formulari) tenen exactament aquesta referència
+  const aLaTaula = (r) => [...document.querySelectorAll('td, [role=cell]')].filter((td) => !td.querySelector('input, textarea, select') && (td.innerText || '').trim() === String(r).trim()).length
   const posar = (el, valor) => {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
     el.focus()
@@ -53,6 +55,7 @@ function omplirCompres () {
   ;(async () => {
     let fets = 0
     const total = linies.length
+    const totes = linies.slice()
     while (linies.length) {
       const a = linies[0]
       let afegit = false
@@ -74,12 +77,14 @@ function omplirCompres () {
         // Abans de prémer: es guarda el que queda (si la pàgina es recarrega, es continua amb el següent)
         sessionStorage.setItem(CLAU, JSON.stringify(linies.slice(1)))
         const filesAbans = files()
-        await esperar(200)
+        const jaHiEra = aLaTaula(a.r)
+        await esperar(300)
         boto.click()
-        for (let i = 0; i < 60; i++) {
+        // Només es dona per afegit quan la referència surt a la taula (o hi ha una fila més):
+        // que el formulari es buidi no vol dir que la pàgina l'hagi desat
+        for (let i = 0; i < 100; i++) {
           await esperar(100)
-          const r = camp('Refer')
-          if (files() > filesAbans || (r && !r.value)) { afegit = true; break }
+          if (aLaTaula(a.r) > jaHiEra || files() > filesAbans) { afegit = true; break }
           if (i >= 8 && errors()) break // la pàgina ja diu que no ho accepta
         }
         if (afegit) { sessionStorage.setItem(CLAU_COMA, coma ? '1' : '0'); break }
@@ -96,7 +101,17 @@ function omplirCompres () {
       }
       linies = linies.slice(1)
       fets++
-      await esperar(400)
+      await esperar(700)
+    }
+    // Comprovació final: cada referència ha de sortir a la taula
+    await esperar(1000)
+    const falten = totes.filter((a) => a.r && !aLaTaula(a.r))
+    if (falten.length) {
+      sessionStorage.setItem(CLAU, JSON.stringify(falten))
+      alert(`Atenció: a la taula no hi surten ${falten.length} dels ${total} articles:\n\n` +
+        falten.map((a) => `• ${a.r}  ${String(a.c || '').slice(0, 50)}`).join('\n') +
+        "\n\nTorna a clicar el marcador (sense recarregar) per afegir només aquests.")
+      return
     }
     sessionStorage.removeItem(CLAU)
     alert(`${fets} de ${total} articles afegits.\n\nRevisa que els preus coincideixin amb l'oferta, l'IVA, i marca a mà els inventariables (INV). Després, «Guardar».`)
